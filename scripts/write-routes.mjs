@@ -1,5 +1,5 @@
 // Writes dist/naim-routes.json: the routes that this Web UI calls. The release of
-// the controller reads it from the running Web UI (scripts/ci/check-web-ui-routes.py).
+// the controller reads it from the running Web UI (check-web-ui-routes.py of naim-node).
 import { writeFile } from "node:fs/promises";
 import { createServer } from "vite";
 
