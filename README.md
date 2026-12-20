@@ -1,6 +1,12 @@
-# naim-web-ui
+![Chainzano — NAIM Web UI](docs/brand/cover.png)
 
-The NAIM Web UI lets operators manage NAIM planes, models, nodes, and access. Caddy serves the Web UI and forwards requests for `/api` and `/mcp` to the NAIM controller.
+[Wiki](https://github.com/Chainzano/naim-web-ui/wiki) · [NAIM Core](https://github.com/Chainzano/naim-node) · [NAIM CLI](https://github.com/Chainzano/naim-cli) · [Chainzano](https://chainzano.com/products/naim) · [LGPL v3](LICENSE)
+
+# NAIM Web UI
+
+Use NAIM Web UI to inspect compute nodes, manage models and control access to deployments. The interface connects to the NAIM controller through Caddy, which forwards `/api` and `/mcp` requests.
+
+For local development, [build and test](#build-and-test) with simulated responses. For a running NAIM installation, [connect to a controller](#run-with-a-controller).
 
 ## Build and test
 
@@ -34,5 +40,7 @@ Open `http://localhost:18081`. The default controller address is `http://host.do
 The tests in `src/contract` check that the contract contains each controller route the Web UI calls. The build writes the route list to `dist/naim-routes.json`. The container serves it at `/naim-routes.json`.
 
 ## License
+
+See the [dependency and font notices](public/THIRD_PARTY_NOTICES.md).
 
 NAIM is licensed under the GNU Lesser General Public License, version 3. See [LICENSE](LICENSE) and [COPYING](COPYING). Third-party components keep their own licenses.
