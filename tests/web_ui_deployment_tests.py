@@ -1,4 +1,4 @@
-"""Start runtime/web-ui/docker-compose.yml with the real images and a controller stub."""
+"""Start docker-compose.yml with the real images and a controller stub."""
 import argparse
 import json
 import os
@@ -13,7 +13,7 @@ import urllib.request
 import uuid
 
 REPO = Path(__file__).resolve().parents[1]
-COMPOSE = REPO / "runtime/web-ui/docker-compose.yml"
+COMPOSE = REPO / "docker-compose.yml"
 # The stub accepts each key. Production containers on this host keep their names.
 OVERRIDE = """
 services:

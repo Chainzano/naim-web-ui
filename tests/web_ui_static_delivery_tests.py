@@ -35,7 +35,7 @@ def docker(*arguments):
 
 @contextmanager
 def server(image, name, *environment):
-    config = Path(__file__).resolve().parents[1] / "runtime/web-ui/Caddyfile"
+    config = Path(__file__).resolve().parents[1] / "Caddyfile"
     with tempfile.TemporaryDirectory(prefix="naim-ui-static-") as directory:
         upstream = Path(directory) / "upstream.Caddyfile"
         upstream.write_text(UPSTREAM)

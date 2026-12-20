@@ -1,0 +1,9 @@
+.git
+.github
+contracts
+dist
+e2e
+library
+node_modules
+test-results
+tests
