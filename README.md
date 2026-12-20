@@ -45,7 +45,7 @@ bash scripts/ci/web-ui-gate.sh scripts
 
 The workflow `NAIM Web UI gate` runs for each pull request, for a push to `main` and for each release. `scripts/ci/web-ui-gate.sh` has its stages:
 
-1. `scripts`: the contracts are those of the pin, and the script tests
+1. `scripts`: the contracts are those of the pin, the workflow files, and the script tests
 2. `images`: the image with the real Caddy, and `docker-compose.yml`
 3. `browser`: unit tests, route contract, build with budgets, browser tests
 
@@ -63,6 +63,8 @@ Start the workflow `NAIM Web UI release`. The order for a new route is: library,
 
 A deployment takes the lock on main, which the releases of all NAIM repositories use. It checks that the controller on main has each route of the Web UI. If the Web UI does not become healthy, the old image starts again.
 
+Each deployment saves the shared scripts on main in `releases/library-scripts/<commit of the library>/`. The file `current-naim-web-ui` there has the commit of the last deployment. A rollback and the unlock use this copy, so they work without the registry and without buildhost. In this case the tags of a rollback do not move, and the run shows a warning.
+
 | Tag of `naim/web-ui` | Image |
 | --- | --- |
 | `<sha>` | Base path `/naim/`, AMD64 and ARM64 |
@@ -70,4 +72,4 @@ A deployment takes the lock on main, which the releases of all NAIM repositories
 | `latest`, `latest-root` | The images of the last deployment |
 | `rollback-web-ui`, `rollback-web-ui-root` | The images before it |
 
-The registry keeps the two newest releases and the images that run. The package image of the library has the tag `retained-naim-web-ui`, so the registry keeps the pin of `main`. The gate on `main` moves this tag.
+The registry keeps the two newest releases and the images that run. The package image of the library has the tag `retained-naim-web-ui`, so the registry keeps the pin of `main`. The gate moves this tag, but only for the head of `main`.
