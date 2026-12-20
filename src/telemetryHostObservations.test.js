@@ -55,20 +55,20 @@ describe("telemetryHostObservations", () => {
       { observations: [] },
       [
         {
-          node_name: "buildhost",
+          node_name: "compute-b",
           sequence: 20,
           instance_runtime: [
-            { instance_name: "worker-maglev-service", plane_name: "maglev-service", ready: true },
+            { instance_name: "worker-demo-service", plane_name: "demo-service", ready: true },
             { instance_name: "worker-lt-cypher-ai", plane_name: "lt-cypher-ai", ready: true },
           ],
         },
       ],
-      "maglev-service",
+      "demo-service",
     );
 
     const item = hostObservationItemsFromPayload(merged)[0];
-    expect(item.plane_name).toBe("maglev-service");
+    expect(item.plane_name).toBe("demo-service");
     expect(item.instance_runtimes.items).toHaveLength(1);
-    expect(item.instance_runtimes.items[0].instance_name).toBe("worker-maglev-service");
+    expect(item.instance_runtimes.items[0].instance_name).toBe("worker-demo-service");
   });
 });

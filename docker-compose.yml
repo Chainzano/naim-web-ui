@@ -8,7 +8,7 @@
 # The file web-ui.env sets the values that differ from the defaults. Example for a
 # controller that runs as a container in the Docker network naim-control:
 #
-#   NAIM_WEB_UI_IMAGE=registry.example.org/naim/web-ui@sha256:...
+#   NAIM_WEB_UI_IMAGE=naim-web-ui:local
 #   NAIM_CONTROLLER_UPSTREAM=http://naim-controller:18080
 #   NAIM_WEB_UI_LISTEN=127.0.0.1:18083
 #   NAIM_WEB_UI_NETWORK=naim-control
@@ -26,7 +26,7 @@ name: naim-web-ui
 
 services:
   naim-web-ui:
-    image: ${NAIM_WEB_UI_IMAGE:-registry.example.org/naim/web-ui:latest}
+    image: ${NAIM_WEB_UI_IMAGE:-naim-web-ui:local}
     container_name: naim-web-ui
     restart: unless-stopped
     security_opt:

@@ -62,7 +62,7 @@ test("run status checkboxes and name search combine while progress updates in th
     latest_heartbeat: { ts: Date.UTC(2026, 9, 15, 10, 42, 38) / 1000 }, training_config: { max_runtime_seconds: 1000 } }));
   const now = Date.UTC(2026, 9, 15, 10, 42, 38) / 1000;
   jobs[1].assignment_progress = { phase: "verifying-input-archive", title: "Checking input archive",
-    detail: "Checking SHA-256 for dataset.tar from storage node store01.", bytes_done: 2 ** 33, bytes_total: 2 ** 34 };
+    detail: "Checking SHA-256 for dataset.tar from storage node storage-a.", bytes_done: 2 ** 33, bytes_total: 2 ** 34 };
   const metrics = [{ sequence: 2, payload: { ts: now, elapsed_seconds: 10, prepared_recordings: 1234 } }];
   const events = [{ sequence: 1, payload: { ts: now, phase: "downloading", file: "en/train-00001.parquet" } }];
   const errors = [];
@@ -160,7 +160,7 @@ test("one cycle retains prepared data, stage attempts and pending device checks"
     { key: "dataset", label: "Prepare speech data", job_ids: ["data-stage"] },
     { key: "features", label: "Calculate audio features", job_ids: ["features-failed", "features-stage"] },
     { key: "reader", label: "Train reader", job_ids: ["future-reader"] },
-    { key: "device", label: "Validate on gpu01", manual: true, job_ids: [] }
+    { key: "device", label: "Validate on compute-a", manual: true, job_ids: [] }
   ] }];
   const runFixture = trainingRunFixture(plans);
   await page.route("**/api/v1/**", async (route) => {
@@ -201,7 +201,7 @@ test("one cycle retains prepared data, stage attempts and pending device checks"
   await expect(cycle.getByRole("progressbar", { name: "Completed stages" })).toHaveAttribute("value", "2", { timeout: 10000 });
   await cycle.getByRole("button", { name: /Train reader/ }).click();
   await expect(cycle).toContainText("This stage has not started.");
-  await cycle.getByRole("button", { name: /Validate on gpu01/ }).click();
+  await cycle.getByRole("button", { name: /Validate on compute-a/ }).click();
   await expect(cycle).toContainText("Checks run on the target device.");
   await shot("pending-validation");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);

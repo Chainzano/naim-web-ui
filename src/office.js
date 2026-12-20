@@ -334,7 +334,7 @@ const ROLE_PALETTE = ["var(--blue)", "var(--line-training)", "var(--line-knowled
 
 // The color of each role in the office settings. The roles take the palette
 // colors in turn: role priority first, then the name. So the colors follow
-// the roles of the plane (for example analysis and action of SampleApp).
+// the roles of the plane (for example analysis and action of Event Lab).
 export function roleColors(roles = []) {
   const names = [...roles]
     .sort((a, b) => (a.priority ?? LOWEST_ROLE_PRIORITY) - (b.priority ?? LOWEST_ROLE_PRIORITY) || a.name.localeCompare(b.name))
@@ -372,7 +372,7 @@ export function officeKeys(layout, agents = [], positions = {}, priorities = {})
   });
 }
 
-// The turns that applications (for example SampleApp) asked the office for. The
+// The turns that applications (for example Event Lab) asked the office for. The
 // leased turns come first; the waiting turns follow in the order of the task
 // board: role priority, then age.
 export function applicationTurns(tasks = [], priorities = {}) {
@@ -431,7 +431,7 @@ export function cardTime(ms) {
 }
 
 // The result of a goal with a result schema is JSON (for example the analysis
-// of SampleApp). The popup shows it as fields; any other result is Markdown.
+// of Event Lab). The popup shows it as fields; any other result is Markdown.
 export function parseGoalResult(text) {
   const source = String(text ?? "").trim();
   const fenced = source.match(/^```(?:json)?[ \t]*\n([\s\S]*?)\n```$/i);

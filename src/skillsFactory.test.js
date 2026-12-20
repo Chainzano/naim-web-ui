@@ -36,7 +36,7 @@ describe("skillsFactory utils", () => {
       review_status: "approved",
       current_version: 2,
       blocked_reason: "",
-      plane_names: ["maglev"],
+      plane_names: ["demo-plane"],
     },
     {
       id: "skill-alpha",
@@ -47,7 +47,7 @@ describe("skillsFactory utils", () => {
       review_status: "approved",
       current_version: 1,
       blocked_reason: "parent table-read v2 is revoked",
-      plane_names: ["maglev", "demo", "prod"],
+      plane_names: ["demo-plane", "demo", "prod"],
     },
   ];
 
@@ -74,9 +74,9 @@ describe("skillsFactory utils", () => {
   });
 
   it("builds a group tree and filters by subtree", () => {
-    const tree = buildSkillsFactoryGroupTree(items, [{ path: "lt-demoapp/demoexchange/account" }]);
+    const tree = buildSkillsFactoryGroupTree(items, [{ path: "market-demo/demo-exchange/account" }]);
     expect(tree.total_skill_count).toBe(2);
-    expect(tree.children.map((item) => item.path)).toEqual(["code-agent", "lt-demoapp"]);
+    expect(tree.children.map((item) => item.path)).toEqual(["code-agent", "market-demo"]);
     expect(tree.children[0].children.map((item) => item.path)).toEqual(["code-agent/debugging"]);
     expect(filterSkillsFactoryItems(items, "", "code-agent").map((item) => item.id)).toEqual([
       "skill-zeta",
@@ -90,7 +90,7 @@ describe("skillsFactory utils", () => {
 
   it("formats empty group paths as no group", () => {
     expect(formatSkillGroupPath("")).toBe("No group");
-    expect(formatSkillGroupPath(" demoexchange / streams ")).toBe("demoexchange/streams");
+    expect(formatSkillGroupPath(" demo-exchange / streams ")).toBe("demo-exchange/streams");
   });
 
   it("adds No group node and filters ungrouped items", () => {
@@ -191,7 +191,7 @@ describe("skillsFactory versions", () => {
       id: "csv-report",
       name: "CSV report",
       current_version: 2,
-      plane_names: ["maglev"],
+      plane_names: ["demo-plane"],
       versions: [
         { version: 1, kind: "program", review: { status: "approved" } },
         { version: 3, kind: "program", review: { status: "draft" } },
@@ -200,7 +200,7 @@ describe("skillsFactory versions", () => {
     });
     expect(detail.skill.name).toBe("CSV report");
     expect(detail.versions.map((item) => item.version)).toEqual([3, 2, 1]);
-    expect(detail.planeNames).toEqual(["maglev"]);
+    expect(detail.planeNames).toEqual(["demo-plane"]);
     expect(parseSkillDetail({ skill: { id: "a" }, planes: [{ plane_name: "demo" }] }).planeNames).toEqual(["demo"]);
   });
 
@@ -270,7 +270,7 @@ describe("default node of a new plane", () => {
   it("prefers the connected local node for single-machine plane defaults", () => {
     const hosts = [
       {
-        node_name: "store01",
+        node_name: "storage-a",
         state: "connected",
         roles: ["storage"],
       },
@@ -284,7 +284,7 @@ describe("default node of a new plane", () => {
 
     expect(buildHostNodeOptions(hosts).map((host) => host.node_name)).toEqual([
       "hostd-node",
-      "store01",
+      "storage-a",
     ]);
     expect(chooseDefaultPlaneNode(hosts, "execution")).toBe("hostd-node");
     expect(chooseDefaultPlaneNode(hosts, "storage")).toBe("hostd-node");
@@ -293,7 +293,7 @@ describe("default node of a new plane", () => {
   it("keeps single-machine defaults on the connected local node even with stale remote storage", () => {
     const hosts = [
       {
-        node_name: "store01",
+        node_name: "storage-a",
         state: "connected",
         roles: ["storage"],
       },
@@ -312,7 +312,7 @@ describe("default node of a new plane", () => {
   it("uses role-specific defaults for distributed production nodes", () => {
     const hosts = [
       {
-        node_name: "buildhost",
+        node_name: "compute-b",
         session_state: "connected",
         derived_role: "compute",
         capacity_summary: {
@@ -321,7 +321,7 @@ describe("default node of a new plane", () => {
         },
       },
       {
-        node_name: "store01",
+        node_name: "storage-a",
         session_state: "connected",
         derived_role: "storage",
         capacity_summary: {
@@ -331,8 +331,8 @@ describe("default node of a new plane", () => {
       },
     ];
 
-    expect(chooseDefaultPlaneNode(hosts, "execution")).toBe("buildhost");
-    expect(chooseDefaultPlaneNode(hosts, "storage")).toBe("store01");
+    expect(chooseDefaultPlaneNode(hosts, "execution")).toBe("compute-b");
+    expect(chooseDefaultPlaneNode(hosts, "storage")).toBe("storage-a");
   });
 
   it("does not propose a storage node with a GPU for execution", () => {

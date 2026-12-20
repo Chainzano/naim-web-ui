@@ -15,9 +15,9 @@ const SCREENS = [
 // One district with six planes: the page is shorter than the screen.
 function smallCampus() {
   const full = buildCampus();
-  const planes = full.planes.filter((plane) => plane.district === "Maglev" && plane.status === "ok").slice(0, 6);
+  const planes = full.planes.filter((plane) => plane.district === "Model Tools" && plane.status === "ok").slice(0, 6);
   const plantNames = new Set(planes.flatMap((plane) => plane.plants));
-  const district = { ...full.districts.find((item) => item.name === "Maglev"), planes: planes.length };
+  const district = { ...full.districts.find((item) => item.name === "Model Tools"), planes: planes.length };
   return {
     ...full,
     totals: { ...full.totals, planes: planes.length, districts: 1, plants: plantNames.size },
@@ -118,7 +118,7 @@ test.describe("the UI scale of a large screen", () => {
       await shot(page, testInfo, "campus-full", screen);
 
       // The hover card stands next to the pointer at each zoom.
-      const hit = await page.locator('.campus-city [data-plane="sampleapp-chat-1"] .campus-hit').boundingBox();
+      const hit = await page.locator('.campus-city [data-plane="event-lab-chat-1"] .campus-hit').boundingBox();
       const x = hit.x + hit.width / 2;
       const y = hit.y + 2;
       await page.mouse.move(x, y);

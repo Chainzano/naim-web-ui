@@ -49,9 +49,9 @@ describe("campus city", () => {
     expect(buildingMark(plane("a", "alarm"))).toBe("alarm");
     expect(buildingMark(plane("a", "updating"))).toBe("slow");
     expect(buildingMark(plane("a", "stopped"))).toBe("");
-    expect(shortName({ name: "demoapp-ai-chat-1", district: "DemoApp AI" })).toBe("chat-1");
+    expect(shortName({ name: "market-assistant-chat-1", district: "Market Assistant" })).toBe("chat-1");
     expect(shortName({ name: "billing", district: "Other" })).toBe("billing");
-    expect(shortName({ name: "demoapp-ai-", district: "DemoApp AI" })).toBe("demoapp-ai-");
+    expect(shortName({ name: "market-assistant-", district: "Market Assistant" })).toBe("market-assistant-");
     expect(towerFloors(0)).toBe(2);
     expect(towerFloors(100_000)).toBe(12);
   });

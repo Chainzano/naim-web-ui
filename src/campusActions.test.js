@@ -35,7 +35,7 @@ describe("campus inbox groups", () => {
 
   it("builds the inbox path of a district", () => {
     expect(inboxPath()).toBe("/api/v1/campus/inbox");
-    expect(inboxPath("DemoApp AI")).toBe("/api/v1/campus/inbox?district=DemoApp%20AI");
+    expect(inboxPath("Market Assistant")).toBe("/api/v1/campus/inbox?district=Market%20Assistant");
   });
 });
 

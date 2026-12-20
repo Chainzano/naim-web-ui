@@ -38,8 +38,8 @@ function largeOffice() {
     }
   }
   return {
-    plane: "demoapp-support-eu",
-    instance: "office-demoapp-support-eu",
+    plane: "market-support-eu",
+    instance: "office-market-support-eu",
     settings: { limits: { max_agents: 640, max_active_workers: 512 }, tools: TOOLS },
     roles: ROLES.map(([name, priority]) => ({ name, priority })),
     orchestrator: { state: "working", room: "orchestrator", goal_id: "goal-1" },
@@ -67,10 +67,10 @@ function largeOffice() {
 }
 
 const desiredState = {
-  plane_name: "demoapp-support-eu",
+  plane_name: "market-support-eu",
   plane_mode: "llm",
   instances: [
-    { name: "infer-demoapp-support", role: "infer", node_name: "p-14-n02", environment: {} },
+    { name: "infer-market-support", role: "infer", node_name: "p-14-n02", environment: {} },
     { name: "infer-replica-0", role: "infer", node_name: "p-14-n03", gpu_device: "0", environment: {} },
     { name: "infer-replica-1", role: "infer", node_name: "p-02-n11", gpu_device: "1", environment: {} },
     { name: "infer-replica-2", role: "infer", node_name: "p-26-n07", gpu_device: "0", environment: {} },
@@ -83,9 +83,9 @@ async function mockBuilding(page, office, { desiredOffice = null, orders = [], r
     const path = new URL(route.request().url()).pathname;
     const json = (payload) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(payload) });
     if (path === "/api/v1/planes") {
-      return json({ items: [{ name: "demoapp-support-eu", state: "running", plane_mode: "llm", generation: 4, applied_generation: 4 }] });
+      return json({ items: [{ name: "market-support-eu", state: "running", plane_mode: "llm", generation: 4, applied_generation: 4 }] });
     }
-    if (path === "/api/v1/planes/demoapp-support-eu/office-workorder" && route.request().method() === "PUT") {
+    if (path === "/api/v1/planes/market-support-eu/office-workorder" && route.request().method() === "PUT") {
       const order = route.request().postDataJSON();
       orders.push(order);
       if (refusal) return route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify(refusal) });
@@ -94,21 +94,21 @@ async function mockBuilding(page, office, { desiredOffice = null, orders = [], r
       desiredOffice = { ...desiredOffice, roles, limits: { ...desiredOffice.limits, max_agents: 10 } };
       return json({ status: "ok", changed: true, restart_required: true });
     }
-    if (path === "/api/v1/planes/demoapp-support-eu") {
+    if (path === "/api/v1/planes/market-support-eu") {
       return json({
-        name: "demoapp-support-eu",
-        plane_name: "demoapp-support-eu",
+        name: "market-support-eu",
+        plane_name: "market-support-eu",
         state: "running",
         desired_state: desiredState,
-        desired_state_v2: { version: 2, plane_name: "demoapp-support-eu", plane_mode: "llm", office: desiredOffice || { enabled: Boolean(office) } },
+        desired_state_v2: { version: 2, plane_name: "market-support-eu", plane_mode: "llm", office: desiredOffice || { enabled: Boolean(office) } },
       });
     }
-    if (path === "/api/v1/planes/demoapp-support-eu/interaction/status") {
-      return json({ plane_name: "demoapp-support-eu", plane_state: "running", ready: true, served_model_name: "Qwen4 · llama.cpp" });
+    if (path === "/api/v1/planes/market-support-eu/interaction/status") {
+      return json({ plane_name: "market-support-eu", plane_state: "running", ready: true, served_model_name: "Qwen4 · llama.cpp" });
     }
-    if (office && path === "/api/v1/planes/demoapp-support-eu/office") return json(office);
-    if (office && path === "/api/v1/planes/demoapp-support-eu/office/log") return json({ log: [] });
-    if (office && path === "/api/v1/planes/demoapp-support-eu/office/events") {
+    if (office && path === "/api/v1/planes/market-support-eu/office") return json(office);
+    if (office && path === "/api/v1/planes/market-support-eu/office/log") return json({ log: [] });
+    if (office && path === "/api/v1/planes/market-support-eu/office/events") {
       await new Promise((resolve) => setTimeout(resolve, 400));
       return json({ events: [], last_seq: 10 });
     }
@@ -162,8 +162,8 @@ test("the plane page shows the building section and its rooms are the tabs", asy
   test.skip(isPhone(testInfo), "a phone shows the tab strip");
   if (testInfo.project.name.startsWith("desktop-")) await page.setViewportSize({ width: 1440, height: 900 });
   await mockBuilding(page, largeOffice());
-  await page.goto("/planes/demoapp-support-eu");
-  const building = page.getByRole("group", { name: "Building of demoapp-support-eu" });
+  await page.goto("/planes/market-support-eu");
+  const building = page.getByRole("group", { name: "Building of market-support-eu" });
   await expect(building).toBeVisible();
   await expect(building).toContainText("640 agents · 18 offices · 16 drawn · 2 collapsed");
   await expect(building).toContainText("ANALYSIS · OFFICE 1");
@@ -224,13 +224,13 @@ async function mockMove(page) {
   let reads = 0;
   let told = false;
   await mockBuilding(page, first);
-  await page.route("**/api/v1/planes/demoapp-support-eu/office", (route) => {
+  await page.route("**/api/v1/planes/market-support-eu/office", (route) => {
     reads += 1;
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(reads === 1 ? first : moved) });
   });
   // After the first read the office tells that an agent changed: the building
   // reads the state again.
-  await page.route("**/api/v1/planes/demoapp-support-eu/office/events**", async (route) => {
+  await page.route("**/api/v1/planes/market-support-eu/office/events**", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 400));
     const events = !told && reads >= 1 ? [{ seq: 11, kind: "agent", payload: { id: ids[0] } }] : [];
     told = told || events.length > 0;
@@ -243,8 +243,8 @@ test("agents walk between the desks, the rest room and the task board", async ({
   test.skip(isPhone(testInfo), "a phone shows the tab strip");
   if (testInfo.project.name.startsWith("desktop-")) await page.setViewportSize({ width: 1440, height: 900 });
   const ids = await mockMove(page);
-  await page.goto("/planes/demoapp-support-eu");
-  await expect(page.getByRole("group", { name: "Building of demoapp-support-eu" })).toContainText("640 agents");
+  await page.goto("/planes/market-support-eu");
+  await expect(page.getByRole("group", { name: "Building of market-support-eu" })).toContainText("640 agents");
   // An office event makes the building read the state again: three agents move, and they walk.
   const walkers = page.locator(".pb-walker");
   await expect(walkers).toHaveCount(3, { timeout: 8_000 });
@@ -257,10 +257,10 @@ test("agents walk between the desks, the rest room and the task board", async ({
   }
 });
 
-// A small office like SampleApp: 4 universal agents, and each goal of one task
+// A small office like Event Lab: 4 universal agents, and each goal of one task
 // closes with its task, so the state lists no task. A universal agent has the
 // role of its task while it works.
-function fabriOffice() {
+function eventlabOffice() {
   const office = largeOffice();
   office.agents = [
     { id: "agent-7", role: "action", home_role: "universal", state: "working", room: "infer", task_id: "t-2", tokens: 10 },
@@ -280,9 +280,9 @@ function fabriOffice() {
 test("a small office moves its people, counts the done tasks, and the Rest room opens the Office tab without a second building", async ({ page }, testInfo) => {
   test.skip(isPhone(testInfo), "a phone shows the tab strip");
   if (testInfo.project.name.startsWith("desktop-")) await page.setViewportSize({ width: 1440, height: 900 });
-  await mockBuilding(page, fabriOffice());
-  await page.goto("/planes/demoapp-support-eu");
-  const building = page.getByRole("group", { name: "Building of demoapp-support-eu" });
+  await mockBuilding(page, eventlabOffice());
+  await page.goto("/planes/market-support-eu");
+  const building = page.getByRole("group", { name: "Building of market-support-eu" });
   // The agents that work on a task stay in the one universal office.
   await expect(building).toContainText("4 agents · 1 office ·");
   await expect(building).toContainText("UNIVERSAL · OFFICE 1");
@@ -311,7 +311,7 @@ test("with reduced motion the agents go to the new place at once", async ({ page
   test.skip(isPhone(testInfo), "a phone shows the tab strip");
   await page.emulateMedia({ reducedMotion: "reduce" });
   const ids = await mockMove(page);
-  await page.goto("/planes/demoapp-support-eu");
+  await page.goto("/planes/market-support-eu");
   const desk = page.locator("svg.pb-building title").filter({ hasText: new RegExp(`^${ids[0]} · `) });
   await expect(desk).toHaveText(new RegExp(`^${ids[0]} · .* · working$`), { timeout: 8_000 });
   await expect(page.locator(".pb-walker")).toHaveCount(0);
@@ -319,7 +319,7 @@ test("with reduced motion the agents go to the new place at once", async ({ page
 
 test("a link opens a room of the building", async ({ page }) => {
   await mockBuilding(page, largeOffice());
-  await page.goto("/planes/demoapp-support-eu?tab=interaction");
+  await page.goto("/planes/market-support-eu?tab=interaction");
   await expect(page.getByRole("tab", { name: /^Interaction/ })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("section.interaction-panel")).toBeVisible();
 });
@@ -328,8 +328,8 @@ test("a plane without an office has the engine room, the reception and the knowl
   test.skip(isPhone(testInfo), "a phone shows the tab strip");
   if (testInfo.project.name.startsWith("desktop-")) await page.setViewportSize({ width: 1440, height: 900 });
   await mockBuilding(page, null);
-  await page.goto("/planes/demoapp-support-eu");
-  const building = page.getByRole("group", { name: "Building of demoapp-support-eu" });
+  await page.goto("/planes/market-support-eu");
+  const building = page.getByRole("group", { name: "Building of market-support-eu" });
   await expect(building).toContainText("no office");
   await expect(page.getByRole("tab")).toHaveCount(3);
   await expect(page.getByRole("tab", { name: /Office/ })).toHaveCount(0);
@@ -340,11 +340,11 @@ test("the size buttons make the building smaller and fit it on a wide screen", a
   test.skip(!testInfo.project.name.startsWith("desktop-"), "a wide screen only");
   await page.setViewportSize({ width: 2560, height: 1440 });
   await mockBuilding(page, largeOffice());
-  await page.goto("/planes/demoapp-support-eu");
+  await page.goto("/planes/market-support-eu");
   const sizes = page.getByRole("group", { name: "Size of the building" });
   const drawing = page.locator(".pb-building");
   // Wait for the office: the building gets its floors from it.
-  await expect(page.getByRole("group", { name: "Building of demoapp-support-eu" })).toContainText("640 agents");
+  await expect(page.getByRole("group", { name: "Building of market-support-eu" })).toContainText("640 agents");
   await expect(sizes.getByRole("button", { name: "100%" })).toHaveAttribute("aria-pressed", "true");
   await sizes.getByRole("button", { name: "60%" }).click();
   await expect(sizes.getByRole("button", { name: "60%" })).toHaveAttribute("aria-pressed", "true");
@@ -379,7 +379,7 @@ test("the size buttons make the building smaller and fit it on a wide screen", a
 test("a phone shows the rooms as a tab strip", async ({ page }, testInfo) => {
   test.skip(!isPhone(testInfo), "only a phone has the tab strip");
   await mockBuilding(page, largeOffice());
-  await page.goto("/planes/demoapp-support-eu");
+  await page.goto("/planes/market-support-eu");
   await expect(page.locator(".tab-strip").getByRole("tab")).toHaveCount(4);
   await expect(page.locator(".pb-building")).toHaveCount(0);
   await shot(page, testInfo, "building-phone", ".tab-strip");
@@ -388,7 +388,7 @@ test("a phone shows the rooms as a tab strip", async ({ page }, testInfo) => {
 test("the building section has no serious WCAG A/AA violations", async ({ page }) => {
   await mockBuilding(page, largeOffice());
   await page.addInitScript(axe.source);
-  await page.goto("/planes/demoapp-support-eu");
+  await page.goto("/planes/market-support-eu");
   await expect(page.getByRole("tab", { name: /^Status/ })).toBeVisible();
   const violations = await page.evaluate(async () => {
     const result = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] } });
@@ -432,8 +432,8 @@ test("the blueprint shows a work order in the building and signs it", async ({ p
   if (testInfo.project.name.startsWith("desktop-")) await page.setViewportSize({ width: 1440, height: 900 });
   const orders = [];
   await mockBuilding(page, smallOffice(), { desiredOffice, orders });
-  await page.goto("/planes/demoapp-support-eu");
-  await expect(page.getByRole("group", { name: "Building of demoapp-support-eu" })).toContainText("6 agents");
+  await page.goto("/planes/market-support-eu");
+  await expect(page.getByRole("group", { name: "Building of market-support-eu" })).toContainText("6 agents");
   await page.getByRole("button", { name: "Blueprint · work order" }).click();
   await expect(page.getByRole("button", { name: "Blueprint · work order" })).toHaveAttribute("aria-pressed", "true");
   const order = page.getByRole("region", { name: /^Work order/ });
@@ -476,7 +476,7 @@ test("a refused work order shows the reason of the controller", async ({ page },
   if (testInfo.project.name.startsWith("desktop-")) await page.setViewportSize({ width: 1440, height: 900 });
   const message = "The order names a role that only the running office knows, and the office did not answer.";
   await mockBuilding(page, smallOffice(), { desiredOffice, refusal: { status: "office_unavailable", message } });
-  await page.goto("/planes/demoapp-support-eu");
+  await page.goto("/planes/market-support-eu");
   await page.getByRole("button", { name: "Blueprint · work order" }).click();
   const order = page.getByRole("region", { name: /^Work order/ });
   await order.getByLabel("analysis", { exact: true }).selectOption("3");

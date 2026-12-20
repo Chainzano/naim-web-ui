@@ -133,21 +133,21 @@ test("action settings select recorded sources on the execution node without ente
     ] };
   const state = await fixture(page,"training_operator",[source]);
   await page.route("**/api/v1/training/resources",route=>route.fulfill({contentType:"application/json",body:JSON.stringify({
-    native_sources:[{id:"native-copy:storage",name:"English speech",node_name:"store01"},
-      {id:"native-copy:compute",name:"English speech",node_name:"buildhost"}],datasets:[],models:[]})}));
+    native_sources:[{id:"native-copy:storage",name:"English speech",node_name:"storage-a"},
+      {id:"native-copy:compute",name:"English speech",node_name:"compute-b"}],datasets:[],models:[]})}));
   await page.goto("/training");
   await page.getByRole("button",{name:"New run",exact:true}).click();
   await page.getByRole("button",{name:"Create empty workflow",exact:true}).click();
   await page.getByRole("button",{name:"Add action",exact:true}).click();
   await page.getByRole("region",{name:"Action catalogue",exact:true}).getByRole("button",{name:/^Import recorded files/}).click();
   const sourceField=page.getByRole("combobox",{name:/^Completed native source/});
-  await expect(sourceField.getByRole("option",{name:"English speech · store01",exact:true})).toHaveCount(1);
-  await page.getByLabel("Execution node",{exact:true}).selectOption("buildhost");
-  await expect(sourceField.getByRole("option",{name:"English speech · store01",exact:true})).toHaveCount(0);
-  await sourceField.selectOption({label:"English speech · buildhost"});
+  await expect(sourceField.getByRole("option",{name:"English speech · storage-a",exact:true})).toHaveCount(1);
+  await page.getByLabel("Execution node",{exact:true}).selectOption("compute-b");
+  await expect(sourceField.getByRole("option",{name:"English speech · storage-a",exact:true})).toHaveCount(0);
+  await sourceField.selectOption({label:"English speech · compute-b"});
   await page.getByRole("button",{name:"Save draft",exact:true}).click();
   await expect.poll(()=>state.drafts[0]?.graph?.nodes?.[0]?.settings?.parameters?.candidate).toBe("native-copy:compute");
-  await expect(sourceField.getByRole("option",{name:"English speech · buildhost",exact:true})).toHaveJSProperty("selected",true);
+  await expect(sourceField.getByRole("option",{name:"English speech · compute-b",exact:true})).toHaveJSProperty("selected",true);
   expect(state.errors).toEqual([]);
   await screenshot(page,testInfo,"recorded-source-action-settings");
 });
@@ -444,8 +444,8 @@ test("run blocks move independently of frozen settings and survive progress upda
 });
 
 async function fixture(page, role = "admin", extraBlocks = []) {
-  const budgets = []; const drafts = []; const deliveries = []; const errors = []; const runs = []; const executionJobs = []; const recoveries = []; const node = { node_name: "buildhost", session_state: "connected", storage_root: "/compute", capabilities: { storage_root: "/compute" }, capacity_summary: { gpu_count: 1 } };
-  const prepared = { id: "prepared-version", output_name: "Verified English speech · v1", method: "dataset_prepare", status: "completed", created_at: "2026-10-15 10:00:00", training_config: {}, result: { inspection: { valid: true, splits: { train: {}, validation: {}, test: {}, "accented-test": {} } }, dataset_artifact: { version: "english-v1", storage_node_name: "store01", manifest_sha256: "abc" } } };
+  const budgets = []; const drafts = []; const deliveries = []; const errors = []; const runs = []; const executionJobs = []; const recoveries = []; const node = { node_name: "compute-b", session_state: "connected", storage_root: "/compute", capabilities: { storage_root: "/compute" }, capacity_summary: { gpu_count: 1 } };
+  const prepared = { id: "prepared-version", output_name: "Verified English speech · v1", method: "dataset_prepare", status: "completed", created_at: "2026-10-15 10:00:00", training_config: {}, result: { inspection: { valid: true, splits: { train: {}, validation: {}, test: {}, "accented-test": {} } }, dataset_artifact: { version: "english-v1", storage_node_name: "storage-a", manifest_sha256: "abc" } } };
   let email = { email: "operator@example.com", configured: true, enabled: true, transport_ready: true, event_types: ["*"], severities: ["error", "critical"], recoveries: true };
   // The signed-in user owns each run that does not name another owner.
   const owned = (run) => run && { owner_user_id: 7, ...run };
@@ -456,9 +456,9 @@ async function fixture(page, role = "admin", extraBlocks = []) {
     if (path.endsWith("/stream")) return route.fulfill({ contentType: "text/event-stream", body: "" });
     if (path.endsWith("/auth/state")) return reply({ authenticated: true, setup_required: false, user: { id: 7, username: "operator", role } });
     if (path.endsWith("/hostd/hosts")) return reply({ hosts: [node], items: [node] });
-    if (path.endsWith("/host-observations")) return reply({ observations: [{ node_name: "buildhost", gpu_telemetry: { devices: [{ gpu_device: "0", name: "CUDA GPU", free_vram_mb: 95000 }] } }] });
+    if (path.endsWith("/host-observations")) return reply({ observations: [{ node_name: "compute-b", gpu_telemetry: { devices: [{ gpu_device: "0", name: "CUDA GPU", free_vram_mb: 95000 }] } }] });
     if (path.endsWith("/dashboard")) return reply({ plane: { total: 0 }, runtime: {}, rollout: {}, alerts: {} });
-    if (path.endsWith("/model-library")) return reply({ items: [{ path: "/models/base", name: "Speech encoder", node_name: "buildhost" }], roots: [], nodes: [node] });
+    if (path.endsWith("/model-library")) return reply({ items: [{ path: "/models/base", name: "Speech encoder", node_name: "compute-b" }], roots: [], nodes: [node] });
     if (path.endsWith("/training/budgets")) {
       if (method === "POST") {
         const input = route.request().postDataJSON();
@@ -491,7 +491,7 @@ async function fixture(page, role = "admin", extraBlocks = []) {
       if (path.endsWith("/logs") || path.endsWith("/events")) return reply({ events: [{ sequence: 12001, payload: { phase: "training", message: "Execution fixture progress", ts: 1792051200 } }] });
       if (job) return reply({ job });
     }
-    if (path.endsWith("/training/resources")) return reply({ gpu_nodes: ["buildhost"], checkpoint_jobs: [{ id: "bounded-source", name: "Bounded speech reader", node_name: "buildhost", checkpoints: [{ step: 100 }, { step: 200 }] }], datasets: [{ id: prepared.id, name: prepared.output_name, artifact: prepared.result.dataset_artifact, inspection: prepared.result.inspection }], models: [{ id: "base:encoder", name: "Speech encoder", path: "/models/base", node_name: "buildhost" }, { id: "reader:previous", job_id: "previous", name: "Selected reader", path: "/models/base", node_name: "buildhost", training_config: { decoder: "word_embeddings", reader_layers: 12, learning_rate: .00003, selection_metric: "fleurs_wer", feature_cache_paths: ["/cache/libri", "/cache/fleurs"], dataset_root: "/old/data", gpu_budget_hours: 16, max_runtime_seconds: 60 } }] });
+    if (path.endsWith("/training/resources")) return reply({ gpu_nodes: ["compute-b"], checkpoint_jobs: [{ id: "bounded-source", name: "Bounded speech reader", node_name: "compute-b", checkpoints: [{ step: 100 }, { step: 200 }] }], datasets: [{ id: prepared.id, name: prepared.output_name, artifact: prepared.result.dataset_artifact, inspection: prepared.result.inspection }], models: [{ id: "base:encoder", name: "Speech encoder", path: "/models/base", node_name: "compute-b" }, { id: "reader:previous", job_id: "previous", name: "Selected reader", path: "/models/base", node_name: "compute-b", training_config: { decoder: "word_embeddings", reader_layers: 12, learning_rate: .00003, selection_metric: "fleurs_wer", feature_cache_paths: ["/cache/libri", "/cache/fleurs"], dataset_root: "/old/data", gpu_budget_hours: 16, max_runtime_seconds: 60 } }] });
     if (path.endsWith("/training/blocks")) return reply({ ...catalogue, blocks: [...catalogue.blocks, ...extraBlocks] });
     if (path.endsWith("/training/drafts")) {
       if (method === "POST") { const draft = { ...route.request().postDataJSON(), id: `draft-${drafts.length + 1}`, revision: 1 }; drafts.unshift(draft); return reply({ draft }, 201); }
@@ -668,7 +668,7 @@ test("workflow drafts, graph, touch editing and field explanations", async ({ pa
   await page.getByRole("button", { name: "Exit expanded view", exact: true }).click();
   await page.getByRole("button", { name: "Steps", exact: true }).click();
   await page.locator(".wf-step").filter({ hasText: "Train model" }).click();
-  await page.getByLabel("Execution node", { exact: true }).selectOption("buildhost");
+  await page.getByLabel("Execution node", { exact: true }).selectOption("compute-b");
   await page.getByRole("checkbox", { name: /GPU 0/ }).check();
   await page.getByLabel("Time limit · minutes", { exact: true }).fill("45");
   const explain = page.getByRole("button", { name: "Explain Time limit · minutes", exact: true });
@@ -710,8 +710,8 @@ test("recipient settings are visible in Settings and can queue a test", async ({
 for (const executionStatus of ["failed", "running"]) test(`interrupted publication keeps retained transfer recovery after a partial response (${executionStatus})`, async ({page}, testInfo) => {
   const source={type:"runtime.files.adopt",label:"Import recorded files",description:"Use checked source files.",inputs:[],outputs:[{key:"data",type:"dataset",label:"Source data"}],fields:[]};
   const state = await fixture(page,"training_operator",[source]);
-  const node={id:"source",type:"runtime.files.adopt",label:"Retained source files",position:{x:0,y:0},settings:{node_name:"buildhost",parameters:{}}};
-  const report={compute_status:"completed",storage_publication:{node_name:"store01",status:"publishing"}};
+  const node={id:"source",type:"runtime.files.adopt",label:"Retained source files",position:{x:0,y:0},settings:{node_name:"compute-b",parameters:{}}};
+  const report={compute_status:"completed",storage_publication:{node_name:"storage-a",status:"publishing"}};
   const stage={key:node.id,label:node.label,status:executionStatus,job_id:"retained-source",job:{id:"retained-source",status:"failed",phase:"publishing",result:report},result:report,error_message:"Assignment lease expired during file publication."};
   const run={id:"interrupted-publication",kind:"run",output_name:"Retained file transfer · interface fixture",graph:{nodes:[node],edges:[]},status:executionStatus,completed_stages:0,total_stages:1,budget:{limit_hours:0},stages:[stage]};
   state.runs.push(run);
@@ -735,9 +735,9 @@ for (const executionStatus of ["failed", "running"]) test(`interrupted publicati
 
 test("active progress, recovery and complete results stay in the same workflow", async ({ page }, testInfo) => {
   const state = await fixture(page);
-  const make = (id, type) => ({ id, type, position: { x: ({ model: 0, data: 0, inputs: 330, training: 660, evaluation: 990, save: 1320 })[id], y: id === "data" ? 280 : 0 }, settings: { ...Object.fromEntries(catalogue.blocks.find((b) => b.type === type).fields.map((f) => [f.key, f.default])), node_name: "buildhost", gpu_ids: ["0"] } });
+  const make = (id, type) => ({ id, type, position: { x: ({ model: 0, data: 0, inputs: 330, training: 660, evaluation: 990, save: 1320 })[id], y: id === "data" ? 280 : 0 }, settings: { ...Object.fromEntries(catalogue.blocks.find((b) => b.type === type).fields.map((f) => [f.key, f.default])), node_name: "compute-b", gpu_ids: ["0"] } });
   const graph = { nodes: [make("model", "model"), make("data", "dataset"), make("inputs", "verify"), make("training", "train"), make("evaluation", "evaluate"), make("save", "publish")], edges: [] };
-  const job = { id: "workflow-training", method: "ctc_head", node_name: "buildhost", status: "running", phase: "training", training_config: { max_runtime_seconds: 3600 }, connection: { state: "connected" } };
+  const job = { id: "workflow-training", method: "ctc_head", node_name: "compute-b", status: "running", phase: "training", training_config: { max_runtime_seconds: 3600 }, connection: { state: "connected" } };
   state.executionJobs.push(job);
   const run = { id: "workflow-fixture", output_name: "Managed speech experiment · execution fixture", kind: "run", graph, status: "running", created_at: "2026-10-15 10:00:00", completed_stages: 3, total_stages: 6, budget: { limit_hours: 2, used_hours: .25, reserved_hours: 1, remaining_hours: .75 }, notifications: { enabled: true }, stages: graph.nodes.map((n, i) => ({ key: n.id, label: catalogue.blocks.find((b) => b.type === n.type).label, job_ids: n.id === "training" ? [job.id] : [], job_id: n.id === "training" ? job.id : undefined, job: n.id === "training" ? job : undefined, status: i < 3 ? "completed" : i === 3 ? "running" : "pending" })) };
   run.stages[3].status = "pending";
@@ -753,7 +753,7 @@ test("active progress, recovery and complete results stay in the same workflow",
   await expect(page.locator(".wf-live-details").getByRole("heading", { name: "Evaluation loss", exact: true })).toBeVisible();
 
   await screenshot(page, testInfo, "workflow-active");
-  job.status = "failed"; job.phase = "publishing"; job.result = { compute_status: "completed", storage_publication: { node_name: "store01", status: "failed" }, elapsed_seconds: 900, gpu_count: 1 };
+  job.status = "failed"; job.phase = "publishing"; job.result = { compute_status: "completed", storage_publication: { node_name: "storage-a", status: "failed" }, elapsed_seconds: 900, gpu_count: 1 };
   run.status = "failed"; run.stages[3].status = "failed"; run.stages[3].error_message = "Compute finished. File publication needs retry.";
   await expect(page.getByRole("button", { name: "Retry file transfer", exact: true })).toBeVisible({ timeout: 10000 });
   await screenshot(page, testInfo, "workflow-recovery");
@@ -771,8 +771,8 @@ test("active progress, recovery and complete results stay in the same workflow",
   job.status = "completed"; job.phase = "completed"; job.result.storage_publication.status = "verified"; run.status = "completed"; run.completed_stages = 6;
   run.budget = { limit_hours: 2, used_hours: .25, reserved_hours: 0, remaining_hours: 1.75 };
   run.stages.forEach((s) => { s.status = "completed"; delete s.error_message; });
-  run.stages[4].result = { node_name: "buildhost", split: "test", evaluation: { languages: { en: { wer: .12, cer: .05, latency_p50_seconds: .04 } } } };
-  run.stages[5].result = { library_run_id: run.id, library_name: "Selected speech model", model_path: "/models/selected/asr", storage_publication: { node_name: "store01", status: "verified" } };
+  run.stages[4].result = { node_name: "compute-b", split: "test", evaluation: { languages: { en: { wer: .12, cer: .05, latency_p50_seconds: .04 } } } };
+  run.stages[5].result = { library_run_id: run.id, library_name: "Selected speech model", model_path: "/models/selected/asr", storage_publication: { node_name: "storage-a", status: "verified" } };
   await expect(page.getByRole("heading", { name: "Experiment results", exact: true })).toBeVisible({ timeout: 10000 });
   await expect(page.getByRole("link", { name: "Open Model Library", exact: true })).toBeVisible();
   await expect(page.getByRole("table")).toContainText("12.00%");
@@ -847,7 +847,7 @@ test("operator selects storage versions and continues a reader without entering 
 
   await page.getByRole("button", { name: "Steps", exact: true }).click();
   await page.locator(".wf-step").filter({ hasText: "Dataset version" }).click();
-  await expect(page.getByLabel("Prepared dataset", { exact: true }).locator("option").last()).toHaveText(/store01 · english-v1/);
+  await expect(page.getByLabel("Prepared dataset", { exact: true }).locator("option").last()).toHaveText(/storage-a · english-v1/);
   await page.getByLabel("Prepared dataset", { exact: true }).selectOption("prepared-version");
   await screenshot(page, testInfo, "storage-dataset-selection");
   await page.locator(".wf-step").filter({ hasText: "Train model" }).click();
@@ -901,9 +901,9 @@ test("ordinary user can read history but cannot use Training mutation controls",
 for (const [owner, controls] of [[7, true], [8, false]]) {
   test(`a Training operator ${controls ? "changes an own run" : "cannot change the run of another operator"}`, async ({ page }) => {
     const state = await fixture(page, "training_operator");
-    const graph = { nodes: [{ id: "work", type: "train", label: "Train a model", position: { x: 0, y: 0 }, settings: { node_name: "buildhost", gpu_ids: ["0"], max_minutes: 30 } }], edges: [] };
+    const graph = { nodes: [{ id: "work", type: "train", label: "Train a model", position: { x: 0, y: 0 }, settings: { node_name: "compute-b", gpu_ids: ["0"], max_minutes: 30 } }], edges: [] };
     const run = { kind: "run", owner_user_id: owner, created_at: "2026-10-15 10:00:00", budget: { limit_hours: 2 }, completed_stages: 0, total_stages: 1 };
-    state.runs.push({ ...run, id: "graph-run", output_name: "Owned graph", status: "running", storage_node: "store01", graph,
+    state.runs.push({ ...run, id: "graph-run", output_name: "Owned graph", status: "running", storage_node: "storage-a", graph,
       stages: [{ key: "work", label: "Train a model", status: "running", job_ids: [] }] });
     await page.goto("/training?run=graph-run");
     const workflow = page.getByRole("region", { name: "Training workflow", exact: true });
@@ -981,7 +981,7 @@ test("saved checkpoint selection and deferred quality checks survive draft save"
   await page.getByRole("button", { name: "Add action", exact: true }).click();
   await page.getByRole("button", { name: /Restore speech checkpoint Prepare a saved/ }).click();
   await page.getByLabel("Training action", { exact: true }).selectOption("bounded-source");
-  await expect(page.getByLabel("Execution node", { exact: true })).toHaveValue("buildhost");
+  await expect(page.getByLabel("Execution node", { exact: true })).toHaveValue("compute-b");
   await page.getByLabel("Saved step", { exact: true }).selectOption("200");
   await page.getByRole("button", { name: "Explain Saved step", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Saved step explanation", exact: true })).toContainText("calibration");
@@ -1039,7 +1039,7 @@ test("registered executor fields retain focus and expose named outputs", async (
   } };
   const operation = { type: "runtime.example.prepare", version: 1, label: "Prepare indexed samples", description: "Create a checked dataset using a registered executor.", inputs: [], output: "dataset",
     outputs: [{ key: "data", type: "dataset", label: "Prepared samples" }, { key: "quality", type: "report", label: "Input checks" }],
-    fields: [{ key: "node_name", type: "node", label: "Execution node", default: "buildhost", help: "The node that prepares these samples." },
+    fields: [{ key: "node_name", type: "node", label: "Execution node", default: "compute-b", help: "The node that prepares these samples." },
       { key: "parameters", type: "schema", label: "Operation settings", default: {}, schema, help: "Preparation limits and sampling." }] };
   const state = await fixture(page, "admin", [operation]);
   await page.goto("/training");
@@ -1076,21 +1076,21 @@ test("registered executor fields retain focus and expose named outputs", async (
 
 test("CUDA action node choices keep storage available for file actions", async ({page}, testInfo) => {
   const state = await fixture(page);
-  await page.route("**/api/v1/hostd/hosts**", route => route.fulfill({contentType:"application/json",body:JSON.stringify({items:[{node_name:"buildhost",session_state:"connected"},{node_name:"store01",session_state:"connected"}]})}));
-  let gpuNodes=["buildhost"];
-  await page.route("**/api/v1/training/resources", route => route.fulfill({contentType:"application/json",body:JSON.stringify({storage_nodes:[{node_name:"store01",connected:true}],gpu_nodes:gpuNodes})}));
+  await page.route("**/api/v1/hostd/hosts**", route => route.fulfill({contentType:"application/json",body:JSON.stringify({items:[{node_name:"compute-b",session_state:"connected"},{node_name:"storage-a",session_state:"connected"}]})}));
+  let gpuNodes=["compute-b"];
+  await page.route("**/api/v1/training/resources", route => route.fulfill({contentType:"application/json",body:JSON.stringify({storage_nodes:[{node_name:"storage-a",connected:true}],gpu_nodes:gpuNodes})}));
   await page.goto("/training");
   await page.getByRole("button",{name:"New run",exact:true}).click();
   await page.getByRole("button",{name:"Create speech workflow",exact:true}).click();
   await page.getByRole("button",{name:"Steps",exact:true}).click();
   const editor=page.getByRole("region",{name:"Training workflow",exact:true});
   await editor.locator(".wf-step").filter({hasText:"Prepare inputs"}).click();
-  await expect(editor.getByRole("combobox",{name:/Execution node/})).toContainText("store01");
+  await expect(editor.getByRole("combobox",{name:/Execution node/})).toContainText("storage-a");
   if(await editor.getByRole("button",{name:"Back to actions",exact:true}).isVisible()) await editor.getByRole("button",{name:"Back to actions",exact:true}).click();
   await editor.locator(".wf-step").filter({hasText:"Train model"}).click();
   const compute=editor.getByRole("combobox",{name:/Execution node/});
-  await expect(compute).not.toContainText("store01");
-  await compute.selectOption("buildhost");
+  await expect(compute).not.toContainText("storage-a");
+  await compute.selectOption("compute-b");
   await page.getByRole("button",{name:"Save draft",exact:true}).click();
   gpuNodes=[];
   await page.clock.install();
@@ -1100,20 +1100,20 @@ test("CUDA action node choices keep storage available for file actions", async (
   await page.getByRole("button",{name:"Steps",exact:true}).click();
   if(await editor.getByRole("button",{name:"Back to actions",exact:true}).isVisible()) await editor.getByRole("button",{name:"Back to actions",exact:true}).click();
   await editor.locator(".wf-step").filter({hasText:"Train model"}).click();
-  await expect(compute).toHaveValue("buildhost");
-  await expect(compute.locator('option[value="buildhost"]')).toBeDisabled();
+  await expect(compute).toHaveValue("compute-b");
+  await expect(compute.locator('option[value="compute-b"]')).toBeDisabled();
   await expect(editor.getByText("No registered node reports CUDA GPUs. Check its connection and GPU telemetry.")).toBeVisible();
   await compute.scrollIntoViewIfNeeded();
   await screenshot(page,testInfo,"cuda-node-unavailable");
-  gpuNodes=["buildhost"];
+  gpuNodes=["compute-b"];
   await page.clock.runFor(15000);
-  await expect(compute.locator('option[value="buildhost"]')).toBeEnabled();
+  await expect(compute.locator('option[value="compute-b"]')).toBeEnabled();
   expect(state.errors).toEqual([]);
 });
 test("operators generate an editable plan with registered storage resources", async ({ page }, testInfo) => {
   const operation = { type:"runtime.example.train", label:"Train a model", description:"Use the selected data.", inputs:[], outputs:[{ key:"model", type:"model", label:"Model" }], fields:[{ key:"parameters", type:"schema", label:"Settings", default:{}, schema:{ type:"object", properties:{} }, help:"Training settings." }] };
   await fixture(page, "training_operator", [operation]);
-  await page.route("**/api/v1/hostd/hosts**", route => route.fulfill({ contentType:"application/json", body:JSON.stringify({ items:[{node_name:"buildhost",session_state:"connected"},{node_name:"store01",session_state:"connected"},{node_name:"no-telemetry",session_state:"connected",capacity_summary:{gpu_count:2}}] }) }));
+  await page.route("**/api/v1/hostd/hosts**", route => route.fulfill({ contentType:"application/json", body:JSON.stringify({ items:[{node_name:"compute-b",session_state:"connected"},{node_name:"storage-a",session_state:"connected"},{node_name:"no-telemetry",session_state:"connected",capacity_summary:{gpu_count:2}}] }) }));
   const schema = { type:"object", additionalProperties:false, required:["dataset","node"], "x-naim-order":["dataset","node","row_limits","search_space"], properties:{
     row_limits:{type:"object",title:"Source split sample limits",description:"Keep independent source partitions when taking a sample.","x-naim-order":["train","validation","test"],properties:{
       test:{type:"integer",title:"Test row limit"},train:{type:"integer",title:"Training row limit"},validation:{type:"integer",title:"Development row limit"}}},
@@ -1122,8 +1122,8 @@ test("operators generate an editable plan with registered storage resources", as
       low:{ type:"number", title:"Minimum", description:"The smallest allowed value." }, high:{ type:"number", title:"Maximum", description:"The largest allowed value." },
       log:{ type:"boolean", title:"Logarithmic", description:"Sample orders of magnitude.", default:false } } } },
     dataset:{ type:"string", title:"Input dataset", description:"Select checked data from a registered storage node.", "x-naim-resource": { collection:"artifacts", match:{ kind:"dataset", format:"naim-records-v1" } } } } };
-  await page.route("**/api/v1/training/resources", route => route.fulfill({ contentType:"application/json", body:JSON.stringify({ storage_nodes:[{ node_name:"store01", connected:true }], gpu_nodes:["buildhost"], artifacts:[
-    { id:"saved:data:dataset", name:"Speech data · checked version", node_name:"buildhost", storage_node:"store01", kind:"dataset", format:"naim-records-v1" },
+  await page.route("**/api/v1/training/resources", route => route.fulfill({ contentType:"application/json", body:JSON.stringify({ storage_nodes:[{ node_name:"storage-a", connected:true }], gpu_nodes:["compute-b"], artifacts:[
+    { id:"saved:data:dataset", name:"Speech data · checked version", node_name:"compute-b", storage_node:"storage-a", kind:"dataset", format:"naim-records-v1" },
     { id:"wrong:model", name:"Wrong model", kind:"model", format:"naim-records-v1" },
     { id:"wrong:format", name:"Wrong format", kind:"dataset", format:"unprepared" },
   ] }) }));
@@ -1140,14 +1140,14 @@ test("operators generate an editable plan with registered storage resources", as
   await expect(page.getByRole("combobox", { name:/^Compute node/ })).toHaveValue("");
   await screenshot(page, testInfo, "generated-plan-unselected-inputs");
   await page.getByLabel("Experiment name", { exact:true }).fill("My checked speech model");
-  await page.getByLabel("Output storage", { exact:true }).selectOption("store01");
-  await page.getByRole("combobox", { name:/^Input dataset/ }).selectOption({ label:"Speech data · checked version · store01" });
+  await page.getByLabel("Output storage", { exact:true }).selectOption("storage-a");
+  await page.getByRole("combobox", { name:/^Input dataset/ }).selectOption({ label:"Speech data · checked version · storage-a" });
   await expect(page.getByRole("combobox", { name:/^Input dataset/ })).not.toContainText("Wrong");
   const compute = page.getByRole("combobox", {name:/^Compute node/});
-  await expect(compute).toContainText("buildhost");
-  await expect(compute).not.toContainText("store01");
+  await expect(compute).toContainText("compute-b");
+  await expect(compute).not.toContainText("storage-a");
   await expect(compute).not.toContainText("no-telemetry");
-  await compute.selectOption({label:"buildhost"});
+  await compute.selectOption({label:"compute-b"});
   const limits = page.locator('fieldset[id$="_row_limits"]');
   await expect(limits.locator("label")).toHaveText(["Training row limit", "Development row limit", "Test row limit"]);
   await expect(limits.getByText("Keep independent source partitions when taking a sample.",{exact:true})).not.toBeVisible();
@@ -1169,9 +1169,9 @@ test("operators generate an editable plan with registered storage resources", as
   await screenshot(page, testInfo, "generated-plan-inputs");
   await page.getByRole("button", { name:"Create editable plan", exact:true }).click();
   await expect(page.getByLabel("Run name", { exact:true })).toHaveValue("My checked speech model");
-  expect(submitted.parameters.node).toBe("buildhost");
+  expect(submitted.parameters.node).toBe("compute-b");
   expect(submitted.parameters.dataset).toBe("saved:data:dataset");
-  expect(submitted.storage_node).toBe("store01");
+  expect(submitted.storage_node).toBe("storage-a");
   expect(submitted.parameters.search_space.learning_rate).toEqual({ low:0.0000005, high:0.00005, log:true });
   await expect(page.getByRole("button", { name:"Start workflow", exact:true })).toBeVisible();
   await screenshot(page, testInfo, "generated-plan-review");
@@ -1182,7 +1182,7 @@ test("a named package import keeps its zero GPU budget", async ({ page }, testIn
   const state = await fixture(page,"training_operator",[operation]);
   const previous = {nodes:[{id:"model",type:"model",position:{x:0,y:0},settings:{model_id:"base",model_path:"/models/base"}}],edges:[]};
   state.runs.push({id:"previous-import",kind:"run",output_name:"Previous model result",status:"completed",completed_stages:1,total_stages:1,graph:previous,budget:{limit_hours:0},operator:{username:"operator"},stages:[{key:"model",status:"completed",result:{complete:true}}]});
-  await page.route("**/api/v1/training/resources", route => route.fulfill({contentType:"application/json",body:JSON.stringify({storage_nodes:[{node_name:"store01",connected:true}],packages:[{id:"native:reader",name:"Selected speech reader",kind:"model",node_name:"store01"}]})}));
+  await page.route("**/api/v1/training/resources", route => route.fulfill({contentType:"application/json",body:JSON.stringify({storage_nodes:[{node_name:"storage-a",connected:true}],packages:[{id:"native:reader",name:"Selected speech reader",kind:"model",node_name:"storage-a"}]})}));
   let submitted;
   await page.route("**/api/v1/training/plans**", route => {
     if(route.request().method()==="GET") return route.fulfill({contentType:"application/json",body:JSON.stringify({plans:[{id:"example.import",label:"Import a saved training package",budget_hint_hours:0,parameters:{type:"object",properties:{package:{type:"string",title:"Saved package",description:"Choose a published package by name.","x-naim-resource":{collection:"packages"}}},required:["package"]}}]})});
@@ -1204,8 +1204,8 @@ test("a named package import keeps its zero GPU budget", async ({ page }, testIn
   await expect(page.getByLabel("Run GPU-hours",{exact:true})).toHaveValue("0");
   releaseSnapshot();
   await page.getByLabel("Experiment name",{exact:true}).fill("Reuse my selected reader");
-  await page.getByRole("region", { name:"Generate training plan" }).getByLabel("Output storage",{exact:true}).selectOption("store01");
-  await page.getByRole("combobox",{name:/^Saved package/}).selectOption({label:"Selected speech reader · store01"});
+  await page.getByRole("region", { name:"Generate training plan" }).getByLabel("Output storage",{exact:true}).selectOption("storage-a");
+  await page.getByRole("combobox",{name:/^Saved package/}).selectOption({label:"Selected speech reader · storage-a"});
   await screenshot(page,testInfo,"package-import");
   await page.getByRole("button",{name:"Create editable plan",exact:true}).click();
   expect(submitted.gpu_budget_hours).toBe(0);
@@ -1260,7 +1260,7 @@ test("completed speech trials show calibrated checkpoint choices", async ({ page
   state.runs.push({ id:"checkpoint-review", kind:"run", output_name:"Calibrated reader comparison", status:"completed", completed_stages:3,total_stages:3,operator:{username:"operator"},
     graph:{ nodes:[{id:"model",type:"model",position:{x:0,y:0},settings:{model_id:"base:encoder",model_path:"/models/base"}},
       {id:"data",type:"dataset",position:{x:0,y:300},settings:{job_id:"prepared-version"}},
-      { id:"calibration", type:"calibrate",label:"Trial 1 · Compare calibrated checkpoints", position:{ x:330,y:0 }, settings:{node_name:"buildhost",gpu_ids:["0"],checkpoint_mode:"all_saved"} }],
+      { id:"calibration", type:"calibrate",label:"Trial 1 · Compare calibrated checkpoints", position:{ x:330,y:0 }, settings:{node_name:"compute-b",gpu_ids:["0"],checkpoint_mode:"all_saved"} }],
       edges:[{source:"model",sourceHandle:"output",target:"calibration",targetHandle:"model"},{source:"data",sourceHandle:"output",target:"calibration",targetHandle:"dataset"}] },
     budget:{ limit_hours:8, used_hours:1, reserved_hours:0, remaining_hours:7 }, notifications:{ enabled:true },
     stages:[{key:"model",label:"Initial reader",status:"completed"},{key:"data",label:"Prepared speech data",status:"completed"},
@@ -1299,7 +1299,7 @@ test("administrator can configure a pinned native runtime", async ({ page }, tes
 
 async function uploadFixture(page) {
   const common = await fixture(page,"training_operator");
-  await page.route("**/api/v1/training/resources",route=>route.fulfill({contentType:"application/json",body:JSON.stringify({storage_nodes:[{node_name:"store01",connected:true}],artifacts:[]})}));
+  await page.route("**/api/v1/training/resources",route=>route.fulfill({contentType:"application/json",body:JSON.stringify({storage_nodes:[{node_name:"storage-a",connected:true}],artifacts:[]})}));
   const parameters={type:"object",properties:{storage:{type:"string",title:"Source storage node",description:"Retain source files here.",format:"naim:storage"},dataset_source_type:{type:"string",title:"Source type",enum:["storage"],default:"storage"},dataset_source:{type:"string",title:"Dataset source",description:"Select retained data."}},required:["storage","dataset_source"],additionalProperties:false};
   await page.route("**/api/v1/training/plans**",route=>route.fulfill({contentType:"application/json",body:JSON.stringify({plans:[{id:"example.storage",label:"Stored dataset",parameters}]})}));
   await page.route("**/api/v1/training/storage/browse**",route=>route.fulfill({status:route.request().method()==="POST"?202:200,contentType:"application/json",body:JSON.stringify(route.request().method()==="POST"?{assignment_id:42}:{status:"applied",listing:{path:"/storage",relative_path:"",entries:[],more:false}})}));
@@ -1336,7 +1336,7 @@ async function uploadFixture(page) {
   });
   await page.goto("/training");
   await page.getByRole("button",{name:"New run",exact:true}).click();
-  await page.getByRole("combobox",{name:/^Source storage node/}).selectOption("store01");
+  await page.getByRole("combobox",{name:/^Source storage node/}).selectOption("storage-a");
   const browse=page.getByRole("button",{name:"Browse source storage",exact:true});
   await browse.click();
   const dialog=page.getByRole("dialog",{name:"Choose a file or dataset folder",exact:true});
@@ -1400,7 +1400,7 @@ test("operator cancels a paused source upload without selecting its partial file
 
 test("operator browses storage folders and selects an input without typing a path", async ({ page }, testInfo) => {
   const state = await fixture(page, "training_operator");
-  await page.route("**/api/v1/training/resources", route => route.fulfill({ contentType:"application/json", body:JSON.stringify({ storage_nodes:[{node_name:"store01",connected:true}], artifacts:[] }) }));
+  await page.route("**/api/v1/training/resources", route => route.fulfill({ contentType:"application/json", body:JSON.stringify({ storage_nodes:[{node_name:"storage-a",connected:true}], artifacts:[] }) }));
   const parameters = { type:"object", properties:{
     storage:{type:"string",title:"Source storage node",description:"Keep input data on this node.",format:"naim:storage"},
     dataset_source_type:{type:"string",title:"Source type",enum:["storage"],default:"storage"},
@@ -1411,7 +1411,7 @@ test("operator browses storage folders and selects an input without typing a pat
   await page.route("**/api/v1/training/storage/browse**", route => {
     if (route.request().method() === "POST") { pending=route.request().postDataJSON(); return route.fulfill({status:202,contentType:"application/json",body:JSON.stringify({assignment_id:42,status:"pending"})}); }
     const nested=Boolean(pending.relative_path);
-    return route.fulfill({contentType:"application/json",body:JSON.stringify({status:"applied",node_name:"store01",listing:{
+    return route.fulfill({contentType:"application/json",body:JSON.stringify({status:"applied",node_name:"storage-a",listing:{
       path:nested?"/storage/training":"/storage",relative_path:nested?"training":"",more:nested && !pending.cursor,next_cursor:"speech-data.parquet",
       entries:nested?[pending.cursor?{name:"transcripts.jsonl",relative_path:"training/transcripts.jsonl",directory:false,size_bytes:128}:{name:"speech-data.parquet",relative_path:"training/speech-data.parquet",directory:false,size_bytes:1048576}]:[{name:"training",relative_path:"training",directory:true}],
     }})});
@@ -1419,13 +1419,13 @@ test("operator browses storage folders and selects an input without typing a pat
   await page.goto("/training");
   await page.getByRole("button",{name:"New run",exact:true}).click();
   const browse=page.getByRole("button",{name:"Browse source storage",exact:true});
-  await page.getByRole("combobox",{name:/^Source storage node/}).selectOption("store01");
+  await page.getByRole("combobox",{name:/^Source storage node/}).selectOption("storage-a");
   await browse.click();
   const dialog=page.getByRole("dialog",{name:"Choose a file or dataset folder",exact:true});
   await expect(dialog.getByRole("button",{name:"Use this folder",exact:true})).toBeDisabled();
   await dialog.getByRole("button",{name:"training",exact:true}).click();
   await expect(dialog.getByRole("button",{name:"speech-data.parquet",exact:true})).toBeVisible();
-  expect(pending).toEqual({node_name:"store01",relative_path:"training",cursor:""});
+  expect(pending).toEqual({node_name:"storage-a",relative_path:"training",cursor:""});
   expect(await dialog.evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
   const violations = await page.evaluate(async () => (await window.axe.run()).violations.filter(v => ["serious", "critical"].includes(v.impact)));
   expect(violations).toEqual([]);
@@ -1448,7 +1448,7 @@ test("operator browses storage folders and selects an input without typing a pat
 test("administrator saves a scoped source profile and clears its secret field", async ({ page }, testInfo) => {
   const state = await fixture(page);
   const profiles = []; let submitted;
-  await page.route("**/api/v1/training/resources", route => route.fulfill({contentType:"application/json",body:JSON.stringify({storage_nodes:[{node_name:"store01",connected:true}],credential_profiles:profiles})}));
+  await page.route("**/api/v1/training/resources", route => route.fulfill({contentType:"application/json",body:JSON.stringify({storage_nodes:[{node_name:"storage-a",connected:true}],credential_profiles:profiles})}));
   await page.route("**/api/v1/training/credentials**", route => {
     if (route.request().method() === "GET") return route.fulfill({contentType:"application/json",body:JSON.stringify({profiles})});
     submitted=route.request().postDataJSON();
@@ -1461,7 +1461,7 @@ test("administrator saves a scoped source profile and clears its secret field", 
   const section=page.getByRole("region",{name:"Training source credentials",exact:true});
   await section.locator("summary").click();
   await section.getByRole("textbox",{name:"Profile name",exact:true}).fill("Research data");
-  await section.getByLabel("Credential storage node",{exact:true}).selectOption("store01");
+  await section.getByLabel("Credential storage node",{exact:true}).selectOption("storage-a");
   await section.getByRole("textbox",{name:"Allowed source",exact:true}).fill("research/");
   await section.getByRole("checkbox",{name:"Use saved Hugging Face login",exact:true}).uncheck();
   const token=section.getByLabel("Hugging Face profile token",{exact:true});
@@ -1469,7 +1469,7 @@ test("administrator saves a scoped source profile and clears its secret field", 
   await section.getByRole("button",{name:"Save source profile",exact:true}).click();
   await expect(section).toContainText("Profile saved.");
   await expect(token).toHaveValue("");
-  expect(submitted).toMatchObject({node_name:"store01",source_scope:"research/",credentials:{token:"fixture-private-token"}});
+  expect(submitted).toMatchObject({node_name:"storage-a",source_scope:"research/",credentials:{token:"fixture-private-token"}});
   expect(await section.innerText()).not.toContain("fixture-private-token");
   const violations=await page.evaluate(async()=>(await window.axe.run()).violations.filter(v=>["serious","critical"].includes(v.impact)));
   expect(violations).toEqual([]);
@@ -1484,7 +1484,7 @@ test("operator can review resource caps before starting a draft", async ({ page 
   await page.route("**/api/v1/training/drafts/resource-draft/estimate", route => route.fulfill({ contentType: "application/json", body: JSON.stringify({ revision: 1, estimate: {
     gpu_hour_cap: 3, budget_hours: 2, serial_duration_cap_minutes: 180, budget_covers_all_caps: false,
     explanation: "Training has action limits. Other operations run until complete. GPU checks use the same experiment budget.",
-    actions: [{ block_id: "train", label: "Train reader", node_name: "buildhost", gpu_ids: ["0"], duration_cap_minutes: 60, max_steps: 1000, gpu_hour_cap: 1, resource_minimums: {} }, { block_id: "check", label: "Complete speech check", node_name: "buildhost", gpu_ids: ["0"], duration_cap_minutes: null, max_steps: null, gpu_hour_cap: null, resource_minimums: {} }],
+    actions: [{ block_id: "train", label: "Train reader", node_name: "compute-b", gpu_ids: ["0"], duration_cap_minutes: 60, max_steps: 1000, gpu_hour_cap: 1, resource_minimums: {} }, { block_id: "check", label: "Complete speech check", node_name: "compute-b", gpu_ids: ["0"], duration_cap_minutes: null, max_steps: null, gpu_hour_cap: null, resource_minimums: {} }],
   } }) }));
   await page.goto("/training");
   await page.getByRole("button", { name: "New run", exact: true }).click();
@@ -1508,7 +1508,7 @@ test("unmet quality goals retain an experimental model with reasons", async ({ p
   state.runs.push({ id: "experimental-review", kind: "run", output_name: "Completed model experiment", status: "completed", completed_stages: 1, total_stages: 1,
     graph: { nodes: [{ id: "save", type: "publish", settings: {}, position: { x: 0, y: 0 } }], edges: [] },
     budget: { limit_hours: 2, used_hours: 1, reserved_hours: 0, remaining_hours: 1 }, stages: [{ key: "save", label: "Save model", status: "completed", result: {
-      library_run_id: "experimental-review", library_name: "Experimental reader", model_path: "/models/experimental-reader", storage_publication: { node_name: "store01", status: "verified" },
+      library_run_id: "experimental-review", library_name: "Experimental reader", model_path: "/models/experimental-reader", storage_publication: { node_name: "storage-a", status: "verified" },
       acceptance: { status: "experimental", reasons: ["The declared quality goal was not met.", "Target model loading has not been verified."] },
     } }] });
   await page.goto("/training?run=experimental-review");
@@ -1526,8 +1526,8 @@ test(`registered results show saved files and ${profileOnly ? "intentional resou
   state.runs.push({id:"registered-results",kind:"run",output_name:"Registered model results",status:"completed",completed_stages:3,total_stages:3,
     graph:{nodes:blocks.map((block,index)=>({id:block.label,type:block.type,settings:{},position:{x:index*330,y:0}})),edges:[]},
     executors:[{id:"example",operations:[{id:"evaluate",outputs:[{key:"report",label:"Final validation"}],metrics:[{key:"accuracy",label:"Classification accuracy · fraction"}]}]}],
-    stages:[{key:"restore",label:"Restore dataset",status:"completed",result:{outputs:{output:{kind:"dataset",format:"naim-records-v1",sha256:"version-a",file_count:12,size_bytes:2097152,splits:{train:8,validation:2,test:2},storage_publication:{node_name:"store01",status:"verified"}}}}},
-      {key:"evaluate",label:"Check classifier",status:"completed",job:{node_name:"buildhost"},result:{outputs:{report:{kind:"report",complete:true,split:"test",evaluation:{accuracy:.975}}}}},
+    stages:[{key:"restore",label:"Restore dataset",status:"completed",result:{outputs:{output:{kind:"dataset",format:"naim-records-v1",sha256:"version-a",file_count:12,size_bytes:2097152,splits:{train:8,validation:2,test:2},storage_publication:{node_name:"storage-a",status:"verified"}}}}},
+      {key:"evaluate",label:"Check classifier",status:"completed",job:{node_name:"compute-b"},result:{outputs:{report:{kind:"report",complete:true,split:"test",evaluation:{accuracy:.975}}}}},
       {key:"acceptance",label:"Accept model",status:"completed",result:{outputs:{checks:{kind:"report",complete:true,passed:false,status:"experimental",reasons:["The model is a resource profile, not a final training result."]}}}}]});
   if (profileOnly) {
     state.runs[0].stages[0].result.outputs.model = {kind:"model",profile_only:true,sha256:"profile-model",file_count:17,size_bytes:2097152};
@@ -1536,7 +1536,7 @@ test(`registered results show saved files and ${profileOnly ? "intentional resou
   state.runs[0].stages[0].job={phase:"completed",latest_metrics:{step:2944}};
   await page.goto("/training?run=registered-results");
   const results=page.getByRole("region",{name:"Experiment results",exact:true});
-  await expect(results.getByRole("region",{name:"Saved outputs"})).toContainText("store01 · verified");
+  await expect(results.getByRole("region",{name:"Saved outputs"})).toContainText("storage-a · verified");
   const table=results.getByRole("table",{name:"Measured executor results"});
   await expect(table).toContainText("Classification accuracy · fraction");
   await expect(table).toContainText("0.975");
@@ -1580,7 +1580,7 @@ test("shared budgets can be created, attached and raised without changing the ru
   const group = state.budgets[0];
   Object.assign(group, { used_hours:6, reserved_hours:2, remaining_hours:0, confirmation_pending_count:1,
     allocations:[{ id:"lease-1", run_id:"related-run", job_id:"related-action", run_name:"Related experiment",
-      job_name:"Model checks", node_name:"gpu01", state:"active", confirmation_required:true,
+      job_name:"Model checks", node_name:"compute-a", state:"active", confirmation_required:true,
       maximum_gpu_ms:8 * 3600000, observed_gpu_ms:6 * 3600000 }] });
   const draft = state.drafts[0];
   const run = { id:"shared-budget-run", kind:"run", output_name:"Waiting for shared GPU time", graph:draft.graph,
@@ -1625,7 +1625,7 @@ async function nativeRecoveryFixture(page, configure = () => {}) {
   const block={type:"runtime.example.train",label:"Train a model",category:"train",description:"Train with checked inputs and native state.",
     inputs:[{key:"model",type:"model"},{key:"checkpoint",type:"checkpoint",required:false}],
     outputs:[{key:"model",type:"model"},{key:"checkpoint",type:"checkpoint",required:false}],fields:[
-      {key:"node_name",label:"Execution node",type:"node",default:"buildhost",help:"Run on this node."},
+      {key:"node_name",label:"Execution node",type:"node",default:"compute-b",help:"Run on this node."},
       {key:"gpu_ids",label:"CUDA GPUs",type:"gpus",default:["0"],help:"Use the selected devices."},
       {key:"max_minutes",label:"Maximum duration",type:"number",default:30,min:1,help:"Stop at this duration."},
       {key:"parameters",label:"Operation settings",type:"schema",default:{learning_rate:.00005,max_steps:100},schema:{type:"object",properties:{
@@ -1642,12 +1642,12 @@ async function nativeRecoveryFixture(page, configure = () => {}) {
   });
   const checkpoint="a".repeat(64),model="b".repeat(64),unavailable="c".repeat(64);
   const parameters={learning_rate:.00005,max_steps:100};
-  const job={id:"native-attempt-2",node_name:"buildhost",method:"executor_run",status:"failed",phase:"failed",connection:{state:"connected"},
+  const job={id:"native-attempt-2",node_name:"compute-b",method:"executor_run",status:"failed",phase:"failed",connection:{state:"connected"},
     training_config:{executor_operation:"train",executor_parameters:parameters,max_runtime_seconds:1800,executor_manifest:{operations:[{id:"train",metrics:[{key:"loss",label:"Training loss"}]}]}}};
   state.executionJobs.push(job);
-  const graph={nodes:[{id:"training",type:block.type,label:"Train a model",position:{x:0,y:0},settings:{node_name:"buildhost",gpu_ids:["0"],max_minutes:30,parameters}}],edges:[]};
+  const graph={nodes:[{id:"training",type:block.type,label:"Train a model",position:{x:0,y:0},settings:{node_name:"compute-b",gpu_ids:["0"],max_minutes:30,parameters}}],edges:[]};
   state.runs.push({id:"native-recovery",kind:"run",output_name:"Native training recovery · interface fixture",status:"failed",completed_stages:0,total_stages:1,
-    operator:{username:"operator"},storage_node:"store01",budget:{limit_hours:2,used_hours:.25,reserved_hours:0,remaining_hours:1.75},graph,
+    operator:{username:"operator"},storage_node:"storage-a",budget:{limit_hours:2,used_hours:.25,reserved_hours:0,remaining_hours:1.75},graph,
     stages:[{key:"training",label:"Train a model",status:"failed",job_id:job.id,job_ids:["native-attempt-1",job.id],job,
       recovery_options:[{mode:"full_state",version:checkpoint,step:25,attempt:1,gpu_count:1,parameters:{learning_rate:.00002,max_steps:100},compatible:true},
         {mode:"weights_only",version:model,attempt:1,compatible:true},
@@ -1656,7 +1656,7 @@ async function nativeRecoveryFixture(page, configure = () => {}) {
   await page.goto("/training?run=native-recovery");
   const panel=page.getByRole("complementary",{name:"Selected action",exact:true});
   await expect(panel.getByLabel("Start this attempt from",{exact:true})).toBeVisible();
-  await expect(page.locator('[aria-label="Training workflow"]:visible').getByLabel("Output storage",{exact:true})).toHaveValue("store01");
+  await expect(page.locator('[aria-label="Training workflow"]:visible').getByLabel("Output storage",{exact:true})).toHaveValue("storage-a");
   return {state,panel,checkpoint,model,unavailable,graph,block};
 }
 
@@ -1839,10 +1839,10 @@ test("model report keeps measured resources and missing values readable", async 
   const state = await fixture(page, "training_operator");
   const report = { format:"naim-model-report-v1", kind:"report", complete:true,
     model:{name:"Saved reader · measurement fixture"}, package:{size_bytes:1677076694,quantization:"none"},
-    measurements:[{node_name:"buildhost",split:"test",hardware:{gpu_name:"NVIDIA RTX PRO 6000 Blackwell",architecture:"x86_64"},
+    measurements:[{node_name:"compute-b",split:"test",hardware:{gpu_name:"NVIDIA RTX PRO 6000 Blackwell",architecture:"x86_64"},
       precision:{bfloat16:100,float32:20},process_peak_rss_bytes:4294967296,load_and_warmup_seconds:8.2,
       evaluation:{peak_allocated_mib:2300,peak_reserved_mib:5200,languages:{en:{clips:20691,wer:.14,cer:.08,real_time_factor:.004,latency_p95_seconds:.020}}}},
-      {node_name:"buildhost",split:"accented-test",hardware:{},evaluation:{invalid_source_audio:13}}],
+      {node_name:"compute-b",split:"accented-test",hardware:{},evaluation:{invalid_source_audio:13}}],
     missing_measurements:["A connected check has no hardware measurements."],
     memory_scope:"Observed process RAM and Torch allocator peaks. These are not guaranteed minimum machine requirements."};
   state.runs.push({id:"measured-report",kind:"run",output_name:"Measured model report",status:"completed",completed_stages:1,total_stages:1,
@@ -1881,11 +1881,11 @@ test("opening a run reveals its details below a long History list", async ({ pag
 test("training storage previews local cleanup and keeps retention reasons visible", async ({page}, testInfo) => {
   const operation = { type:"runtime.storage-fixture.check", label:"Storage check", inputs:[], output:"report", fields:[] };
   const state = await fixture(page, "admin", [operation]);
-  const graph = { nodes:[{id:"check",type:operation.type,settings:{node_name:"buildhost"},position:{x:0,y:0}}], edges:[] };
-  state.runs.push({id:"storage-run",kind:"run",output_name:"Storage lifecycle · interface fixture",status:"running",completed_stages:0,total_stages:1,phase:"Waiting for storage",operator:{username:"operator"},storage_node:"store01",graph,
+  const graph = { nodes:[{id:"check",type:operation.type,settings:{node_name:"compute-b"},position:{x:0,y:0}}], edges:[] };
+  state.runs.push({id:"storage-run",kind:"run",output_name:"Storage lifecycle · interface fixture",status:"running",completed_stages:0,total_stages:1,phase:"Waiting for storage",operator:{username:"operator"},storage_node:"storage-a",graph,
     budget:{limit_hours:24,used_hours:3.2,reserved_hours:0,remaining_hours:20.8},stages:[{key:"check",label:"Storage check",status:"queued",manual_status:"pending",job_ids:[]}]});
   const gib = value => value * 1024 ** 3;
-  const nodes = [{node_name:"buildhost",measurement_status:"current",pressure:true,free_bytes:gib(24),reserved_bytes:gib(8),reserve_bytes:gib(128),cache:{allocated_bytes:gib(80),reclaimable_bytes:gib(40)},policy:{automatic_cleanup:true,reserve_gib:32,reserve_percent:10}}];
+  const nodes = [{node_name:"compute-b",measurement_status:"current",pressure:true,free_bytes:gib(24),reserved_bytes:gib(8),reserve_bytes:gib(128),cache:{allocated_bytes:gib(80),reclaimable_bytes:gib(40)},policy:{automatic_cleanup:true,reserve_gib:32,reserve_percent:10}}];
   let plan = {id:"local-plan",state:"preview",items:[{job_id:"checked-old-working-copy",state:"pending"}],retained:[{job_id:"active-workspace",reason:"Another Training action uses this workspace."}]};
   let executions = 0; let saves = 0;
   await page.route("**/training/runs/storage-run/storage/*", route => {
@@ -1893,7 +1893,7 @@ test("training storage previews local cleanup and keeps retention reasons visibl
     if (kind === "execute") { executions++; plan = {...plan,state:"completed",items:[{...plan.items[0],state:"released"}]}; }
     return route.fulfill({contentType:"application/json",body:JSON.stringify(kind === "status" && route.request().method() === "GET" ? {nodes} : {plan})});
   });
-  await page.route("**/training/storage/policy/buildhost", route => { saves++; nodes[0].policy=route.request().postDataJSON(); return route.fulfill({contentType:"application/json",body:JSON.stringify({policy:nodes[0].policy})}); });
+  await page.route("**/training/storage/policy/compute-b", route => { saves++; nodes[0].policy=route.request().postDataJSON(); return route.fulfill({contentType:"application/json",body:JSON.stringify({policy:nodes[0].policy})}); });
   await page.goto("/training?run=storage-run");
   const panel = page.getByRole("region",{name:"Training storage",exact:true});
   await expect(panel).toContainText("Low free space");
@@ -1906,7 +1906,7 @@ test("training storage previews local cleanup and keeps retention reasons visibl
   await panel.getByRole("button",{name:"Release previewed local copies",exact:true}).click();
   await expect(panel).toContainText("Local cleanup: completed");
   expect(executions).toBe(1);
-  await panel.getByText("Storage settings · buildhost",{exact:true}).focus();
+  await panel.getByText("Storage settings · compute-b",{exact:true}).focus();
   await page.keyboard.press("Enter");
   await panel.getByLabel("Minimum free reserve · GiB",{exact:true}).fill("48");
   await panel.getByRole("button",{name:"Save storage settings",exact:true}).click();

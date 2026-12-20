@@ -241,7 +241,7 @@ describe("office view model", () => {
   });
 
   it("builds API paths and the summary", () => {
-    expect(officeApiPath("maglev service")).toBe("/api/v1/planes/maglev%20service/office");
+    expect(officeApiPath("demo service")).toBe("/api/v1/planes/demo%20service/office");
     expect(officeApiPath("alpha", "goals/goal-1/answer")).toBe("/api/v1/planes/alpha/office/goals/goal-1/answer");
     expect(
       officeSummary({
@@ -256,11 +256,11 @@ describe("office view model", () => {
   it("makes the time card of a goal", () => {
     // The office wrote the card.
     expect(
-      goalCard({ id: "goal-1", text: "SampleApp sampleapp.event-pattern.admission (analysis-1)", card_state: "ready", card_title: "Check the new event pattern", card_summary: "Decide if the pattern goes to the library." }),
+      goalCard({ id: "goal-1", text: "Event Lab eventlab.event-pattern.admission (analysis-1)", card_state: "ready", card_title: "Check the new event pattern", card_summary: "Decide if the pattern goes to the library." }),
     ).toEqual({ title: "Check the new event pattern", summary: "Decide if the pattern goes to the library.", writing: false });
     // The office still writes the card: the first line of the text, no summary yet.
-    expect(goalCard({ id: "goal-2", text: "SampleApp sampleapp.streaming-risk-assessment (analysis-2)\nmore", card_state: "pending" })).toEqual({
-      title: "SampleApp sampleapp.streaming-risk-assessment (analysis-2)",
+    expect(goalCard({ id: "goal-2", text: "Event Lab eventlab.streaming-risk-assessment (analysis-2)\nmore", card_state: "pending" })).toEqual({
+      title: "Event Lab eventlab.streaming-risk-assessment (analysis-2)",
       summary: "",
       writing: true,
     });
@@ -293,7 +293,7 @@ describe("goal result", () => {
     contradicting_event_ids: [],
     disposition: "aggregate",
     policy_ttl_seconds: 86400,
-    reason: "Node inventory MODIFIED events for sampleapp-worker nodes are routine cluster housekeeping over ten days, with no operational degradation.",
+    reason: "Node inventory MODIFIED events for eventlab-worker nodes are routine cluster housekeeping over ten days, with no operational degradation.",
     signal_role: "routine",
     supporting_event_ids: ["evt-1", "evt-2"],
   };
@@ -323,7 +323,7 @@ describe("goal result", () => {
   });
 
   it("keeps nested records, lists and plain values", () => {
-    const fields = resultFields({ ok: true, count: 12000, note: null, steps: [{ name: "a" }], tags: ["x"], owner: { name: "sampleapp" }, latencyMs: 1500 });
+    const fields = resultFields({ ok: true, count: 12000, note: null, steps: [{ name: "a" }], tags: ["x"], owner: { name: "eventlab" }, latencyMs: 1500 });
     expect(fields.map((field) => [field.kind, field.label])).toEqual([
       ["value", "Ok"], ["value", "Count"], ["value", "Note"], ["value", "Latency"],
       ["list", "Tags"], ["groups", "Steps"], ["group", "Owner"],

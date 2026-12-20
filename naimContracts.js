@@ -1,8 +1,7 @@
 import { readFileSync } from "node:fs";
 
 // The contracts of the NAIM library for the tests: routes, plane schema and
-// templates, and the training catalogue. scripts/update-library.sh changes the
-// file. NAIM_CONTRACTS_FILE selects another copy.
+// templates, and the training catalogue. NAIM_CONTRACTS_FILE selects another copy.
 const file = process.env.NAIM_CONTRACTS_FILE
   || new URL("./contracts/naim-contracts.json", import.meta.url);
 

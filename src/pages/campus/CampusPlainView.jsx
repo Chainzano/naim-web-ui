@@ -48,7 +48,7 @@ export function CampusPlainView({ planes, total, query, onQuery, order, onOrder,
           type="search"
           className="campus-filter"
           aria-label="Filter planes"
-          placeholder='Filter: status:alarm district:"DemoApp AI" plant:rack-a needs name'
+          placeholder='Filter: status:alarm district:"Market Assistant" plant:rack-a needs name'
           value={query}
           onChange={(event) => onQuery(event.target.value)}
         />

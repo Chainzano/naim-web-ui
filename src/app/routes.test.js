@@ -20,12 +20,12 @@ describe("operator routes", () => {
   it("reads the plane of plane detail and editor routes", () => {
     expect(planeNameFromPath("/planes")).toBe("");
     expect(planeNameFromPath("/planes/new")).toBe("");
-    expect(planeNameFromPath("/planes/lt%20jex")).toBe("lt demoapp");
+    expect(planeNameFromPath("/planes/market%20demo")).toBe("market demo");
     expect(planeNameFromPath("/planes/alpha/edit")).toBe("alpha");
   });
 
   it("builds plane paths that round-trip", () => {
-    expect(planePagePath("lt demoapp")).toBe("/planes/lt%20jex");
+    expect(planePagePath("market demo")).toBe("/planes/market%20demo");
     expect(planeNameFromPath(planePagePath("a/b"))).toBe("a/b");
     expect(planeEditorPath("new")).toBe("/planes/new");
     expect(planeEditorPath("edit", "alpha", "model")).toBe("/planes/alpha/edit?step=model");
@@ -35,7 +35,7 @@ describe("operator routes", () => {
     expect(settingsSectionFromPath("/settings")).toBe("general");
     expect(settingsSectionFromPath("/settings/training")).toBe("training");
     expect(settingsSectionFromPath("/settings/mcp")).toBe("general");
-    expect(nodeNameFromPath("/nodes/buildhost")).toBe("buildhost");
+    expect(nodeNameFromPath("/nodes/compute-b")).toBe("compute-b");
     expect(nodeNameFromPath("/nodes/diagnostics")).toBe("");
   });
 });

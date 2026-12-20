@@ -8,9 +8,9 @@ const gpuShortage =
   "not enough GPU memory for the model on node node-b: GPU 3 needs 22135 MiB, the plane share is 20000 MiB, short 2135 MiB";
 
 const hosts = [
-  { node_name: "node-a", session_state: "connected", advertised_address: "http://10.102.0.1:29999", link_address: "10.102.0.1" },
+  { node_name: "node-a", session_state: "connected", advertised_address: "http://198.51.100.1:29999", link_address: "198.51.100.1" },
   { node_name: "node-b", session_state: "connected", advertised_address: null, link_address: null },
-  { node_name: "node-c", session_state: "connected", advertised_address: null, link_address: "10.102.0.3" },
+  { node_name: "node-c", session_state: "connected", advertised_address: null, link_address: "198.51.100.3" },
 ];
 
 const desiredState = {
@@ -75,7 +75,7 @@ test("the plane shows its links to replicas on other nodes", async ({ page }, te
   await expect(missing.locator(".metric-row").filter({ hasText: "Link address" })).toContainText("missing");
   await expect(missing.locator(".field-hint")).toContainText("Set NAIM_HOSTD_LINK_ADDRESS on node-b");
   const ready = links.locator("article").filter({ hasText: "infer-alpha-replica-2" });
-  await expect(ready).toContainText("10.102.0.3");
+  await expect(ready).toContainText("198.51.100.3");
   await expect(links).not.toContainText("infer-alpha-replica-0");
   if (reviewDir) {
     await links.scrollIntoViewIfNeeded();
@@ -101,7 +101,7 @@ test("the node overview shows the link address", async ({ page }, testInfo) => {
   await page.getByRole("button", { name: "open node overview for node-a" }).click();
   const overview = page.getByRole("dialog", { name: "node overview node-a" });
   const row = overview.locator(".metric-row").filter({ hasText: "Link address" });
-  await expect(row).toContainText("10.102.0.1");
+  await expect(row).toContainText("198.51.100.1");
   if (reviewDir) {
     await row.scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${reviewDir}/node-link-address-${testInfo.project.name}.png` });

@@ -7,9 +7,9 @@ import { stopMotion } from "./stopMotion.js";
 const reviewDir = process.env.SHIELD_REVIEW_DIR || "";
 
 const planes = [
-  { name: "lt-demoapp", state: "running", plane_mode: "llm", generation: 7, applied_generation: 7, instance_count: 3 },
-  { name: "maglev-service", state: "running", plane_mode: "llm", generation: 12, applied_generation: 11, staged_update: true, instance_count: 2 },
-  { name: "sampleapp-train", state: "running", plane_mode: "compute", failed_assignments: 1, generation: 4, applied_generation: 4 },
+  { name: "market-demo", state: "running", plane_mode: "llm", generation: 7, applied_generation: 7, instance_count: 3 },
+  { name: "demo-service", state: "running", plane_mode: "llm", generation: 12, applied_generation: 11, staged_update: true, instance_count: 2 },
+  { name: "eventlab-train", state: "running", plane_mode: "compute", failed_assignments: 1, generation: 4, applied_generation: 4 },
   { name: "lx-polygraph", state: "stopped", plane_mode: "llm", generation: 2, applied_generation: 2 },
 ];
 
@@ -40,15 +40,15 @@ function host(name, { vram, memory, plane, status = "ready", runtime = true, gpu
 }
 
 const observations = [
-  host("buildhost", { vram: 0.52, memory: 0.4, plane: ["lt-demoapp", "sampleapp-train"], gpuTemp: 71 }),
-  host("gpu01", { vram: 0.94, memory: 0.7, plane: ["lt-demoapp", "maglev-service"], gpuTemp: 86 }),
+  host("compute-b", { vram: 0.52, memory: 0.4, plane: ["market-demo", "eventlab-train"], gpuTemp: 71 }),
+  host("compute-a", { vram: 0.94, memory: 0.7, plane: ["market-demo", "demo-service"], gpuTemp: 86 }),
   host("main", { memory: 0.3, plane: [], status: "stale", runtime: false }),
 ];
 
 const events = [
-  { id: 3, created_at: "2026-12-05 07:19:40", category: "host-assignment", event_type: "failed", severity: "error", plane_name: "sampleapp-train", node_name: "buildhost", message: "Assignment failed: no free GPU memory" },
-  { id: 2, created_at: "2026-12-05 07:12:03", category: "plane", event_type: "update-staged", severity: "warning", plane_name: "maglev-service", message: "Generation 12 is staged" },
-  { id: 1, created_at: "2026-12-05 07:02:10", category: "plane", event_type: "started", severity: "info", node_name: "gpu01", message: "Plane started" },
+  { id: 3, created_at: "2026-12-05 07:19:40", category: "host-assignment", event_type: "failed", severity: "error", plane_name: "eventlab-train", node_name: "compute-b", message: "Assignment failed: no free GPU memory" },
+  { id: 2, created_at: "2026-12-05 07:12:03", category: "plane", event_type: "update-staged", severity: "warning", plane_name: "demo-service", message: "Generation 12 is staged" },
+  { id: 1, created_at: "2026-12-05 07:02:10", category: "plane", event_type: "started", severity: "info", node_name: "compute-a", message: "Plane started" },
 ];
 
 async function installBoardFixtures(page) {
@@ -80,20 +80,20 @@ test("Overview shows the fleet as a control board", async ({ page }, testInfo) =
   await expect(page.getByRole("heading", { name: "Fleet overview" })).toBeVisible();
 
   const annunciator = page.getByRole("list", { name: "Alarm annunciator" });
-  await expect(annunciator.getByRole("link", { name: /Plane fault: alarm, sampleapp-train/ })).toBeVisible();
+  await expect(annunciator.getByRole("link", { name: /Plane fault: alarm, eventlab-train/ })).toBeVisible();
   await expect(annunciator.getByRole("link", { name: /Node down: alarm, main/ })).toBeVisible();
-  await expect(annunciator.getByRole("link", { name: /Memory full: alarm, gpu01 94%/ })).toBeVisible();
+  await expect(annunciator.getByRole("link", { name: /Memory full: alarm, compute-a 94%/ })).toBeVisible();
   // The controller gives the levels.
   await expect(annunciator.getByRole("link", { name: /GPU hot: alarm, 86 °C/ })).toBeVisible();
   await expect(page.getByText("Red zone: memory from 90%, temperature from 85 °C; temperature scale 0–100 °C")).toBeVisible();
-  await expect(annunciator.getByRole("link", { name: /Update staged: alarm, maglev-service/ })).toBeVisible();
+  await expect(annunciator.getByRole("link", { name: /Update staged: alarm, demo-service/ })).toBeVisible();
 
   const mimic = page.getByRole("group", { name: /Mimic diagram/ });
-  await expect(mimic.getByRole("link", { name: /Plane lt-demoapp: RUN, llm, nodes gpu01, buildhost/ })).toBeVisible();
+  await expect(mimic.getByRole("link", { name: /Plane market-demo: RUN, llm, nodes compute-a, compute-b/ })).toBeVisible();
   await expect(mimic.getByRole("link", { name: /Plane lx-polygraph: OFF/ })).toBeVisible();
   await expect(mimic.locator(".mimic-feeder.is-live")).toHaveCount(1);
 
-  await expect(page.getByRole("button", { name: "gpu01: 94%. Open chart" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "compute-a: 94%. Open chart" })).toBeVisible();
   await expect(page.locator(".logbook-lines li")).toHaveCount(3);
   expect(await axeViolations(page)).toEqual([]);
 
@@ -101,8 +101,8 @@ test("Overview shows the fleet as a control board", async ({ page }, testInfo) =
     await page.screenshot({ path: `${reviewDir}/overview-${testInfo.project.name}.png`, fullPage: true });
   }
 
-  await mimic.getByRole("link", { name: /Plane sampleapp-train/ }).click();
-  await expect(page).toHaveURL(/\/planes\/sampleapp-train/);
+  await mimic.getByRole("link", { name: /Plane eventlab-train/ }).click();
+  await expect(page).toHaveURL(/\/planes\/eventlab-train/);
 });
 
 test("Overview board has no red alarms on an empty fleet", async ({ page }, testInfo) => {

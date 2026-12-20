@@ -19,7 +19,7 @@ const LONG_SOURCE_PATH =
 const modelLibraryItem = {
   name: "Qwen3.6-35B-A3B Q8_0",
   model_id: "Qwen/Qwen3.6-35B-A3B",
-  node_name: "store01",
+  node_name: "storage-a",
   path: LONG_SOURCE_PATH,
   paths: [LONG_SOURCE_PATH],
   format: "gguf",
@@ -32,7 +32,7 @@ const modelLibraryStressItems = [
   {
     name: "Qwen3.6-35B-A3B base GGUF with extremely long operator-facing display name",
     model_id: "Qwen/Qwen3.6-35B-A3B",
-    node_name: "store01",
+    node_name: "storage-a",
     root: "/mnt/sample-pool/naim/storage/gguf",
     path: "/mnt/sample-pool/naim/storage/gguf/Qwen/Qwen3.6-35B-A3B/base/Qwen3.6-35B-A3B-base-00001-of-00001.gguf",
     paths: [
@@ -43,12 +43,12 @@ const modelLibraryStressItems = [
     quantization: "base",
     size_bytes: 72_400_000_000,
     status: "completed",
-    referenced_by: ["maglev-service-buildhost", "maglev-service-gpu01"],
+    referenced_by: ["demo-service-compute-b", "demo-service-compute-a"],
   },
   {
     name: "Qwen3.6-35B-A3B Q8_0",
     model_id: "Qwen/Qwen3.6-35B-A3B",
-    node_name: "store01",
+    node_name: "storage-a",
     root: "/mnt/sample-pool/naim/storage/gguf",
     path: LONG_SOURCE_PATH,
     paths: [LONG_SOURCE_PATH],
@@ -63,7 +63,7 @@ const modelLibraryStressItems = [
   {
     name: "Qwen3.6-35B-A3B vLLM FP8 runtime directory",
     model_id: "Qwen/Qwen3.6-35B-A3B",
-    node_name: "buildhost",
+    node_name: "compute-b",
     root: "/mnt/demo-volume/naim/models/vllm",
     path: "/mnt/demo-volume/naim/models/vllm/Qwen/Qwen3.6-35B-A3B-fp8-runtime-directory-with-long-name",
     paths: [
@@ -78,7 +78,7 @@ const modelLibraryStressItems = [
   {
     name: "Qwen3-TTS Russian Female Production Voice",
     model_id: "voice/qwen3-tts/ru-female-production",
-    node_name: "store01",
+    node_name: "storage-a",
     root: "/mnt/sample-pool/naim/storage/voice",
     path: "/mnt/sample-pool/naim/storage/voice/qwen3-tts/ru/female-production-model-with-long-path",
     format: "tts/qwen3-tts",
@@ -134,7 +134,7 @@ const modelLibraryStressJobs = [
 
 const hostdHosts = [
   {
-    node_name: "buildhost",
+    node_name: "compute-b",
     session_state: "connected",
     derived_role: "compute",
     role_eligible: true,
@@ -148,8 +148,8 @@ const hostdHosts = [
     },
     lan_peers: [
       {
-        peer_node_name: "store01",
-        peer_endpoint: "http://10.101.21.252:29999",
+        peer_node_name: "storage-a",
+        peer_endpoint: "http://192.0.2.252:29999",
         tcp_reachable: true,
         seen_udp: true,
         rtt_ms: 1,
@@ -157,7 +157,7 @@ const hostdHosts = [
     ],
   },
   {
-    node_name: "store01",
+    node_name: "storage-a",
     session_state: "connected",
     derived_role: "storage",
     role_eligible: true,
@@ -171,8 +171,8 @@ const hostdHosts = [
     },
     lan_peers: [
       {
-        peer_node_name: "buildhost",
-        peer_endpoint: "http://10.101.21.13:29999",
+        peer_node_name: "compute-b",
+        peer_endpoint: "http://192.0.2.13:29999",
         tcp_reachable: true,
         seen_udp: true,
         rtt_ms: 1,
@@ -184,22 +184,22 @@ const hostdHosts = [
 const skillsFactoryPayload = {
   groups: [],
   skills: [
-    { id: "lt-demoapp-demoexchange-auth-session", name: "DemoExchange auth session", group_path: "lt-demoapp/demoexchange/auth", kind: "instructions", current_version: 1, review_status: "approved", plane_names: [] },
-    { id: "lt-demoapp-demoexchange-account-balances", name: "DemoExchange account balances", group_path: "lt-demoapp/demoexchange/account", kind: "instructions", current_version: 1, review_status: "approved", plane_names: [] },
-    { id: "lt-demoapp-demoexchange-market-data", name: "DemoExchange market data", group_path: "lt-demoapp/demoexchange/market-data", kind: "instructions", current_version: 1, review_status: "approved", plane_names: [] },
-    { id: "lt-demoapp-demoexchange-market-exchange", name: "DemoExchange market exchange", group_path: "lt-demoapp/demoexchange/spot", kind: "instructions", current_version: 1, review_status: "approved", plane_names: [] },
-    { id: "lt-demoapp-demoexchange-copy-trading-discovery", name: "DemoExchange copy trading discovery", group_path: "lt-demoapp/demoexchange/copy-trading", kind: "instructions", current_version: 1, review_status: "approved", plane_names: [] },
-    { id: "lt-demoapp-demoexchange-copy-trading-actions", name: "DemoExchange copy trading actions", group_path: "lt-demoapp/demoexchange/copy-trading", kind: "instructions", current_version: 1, review_status: "approved", plane_names: [] },
-    { id: "lt-demoapp-demoexchange-spot-order-clarification", name: "DemoExchange spot order clarification", group_path: "lt-demoapp/demoexchange/spot", kind: "instructions", current_version: 1, review_status: "approved", plane_names: [] },
-    { id: "lt-demoapp-demoexchange-user-streams", name: "DemoExchange user streams", group_path: "lt-demoapp/demoexchange/streams", kind: "instructions", current_version: 1, review_status: "approved", plane_names: [] },
-    { id: "lt-demoapp-market-overview-report", name: "Market overview report", group_path: "lt-demoapp/market", kind: "instructions", current_version: 1, review_status: "approved", plane_names: [] },
-    { id: "lt-demoapp-market-asset-report", name: "Asset market report", group_path: "lt-demoapp/market", kind: "instructions", current_version: 1, review_status: "approved", plane_names: [] },
-    { id: "lt-demoapp-market-forecast", name: "Asset market forecast", group_path: "lt-demoapp/market", kind: "instructions", current_version: 1, review_status: "approved", plane_names: [] },
-    { id: "lt-demoapp-market-source-mix", name: "Asset source mix", group_path: "lt-demoapp/market", kind: "instructions", current_version: 1, review_status: "approved", plane_names: [] },
+    { id: "market-demo-demo-exchange-auth-session", name: "Demo Exchange auth session", group_path: "market-demo/demo-exchange/auth", kind: "instructions", current_version: 1, review_status: "approved", plane_names: [] },
+    { id: "market-demo-demo-exchange-account-balances", name: "Demo Exchange account balances", group_path: "market-demo/demo-exchange/account", kind: "instructions", current_version: 1, review_status: "approved", plane_names: [] },
+    { id: "market-demo-demo-exchange-market-data", name: "Demo Exchange market data", group_path: "market-demo/demo-exchange/market-data", kind: "instructions", current_version: 1, review_status: "approved", plane_names: [] },
+    { id: "market-demo-demo-exchange-market-exchange", name: "Demo Exchange market exchange", group_path: "market-demo/demo-exchange/spot", kind: "instructions", current_version: 1, review_status: "approved", plane_names: [] },
+    { id: "market-demo-demo-exchange-copy-trading-discovery", name: "Demo Exchange copy trading discovery", group_path: "market-demo/demo-exchange/copy-trading", kind: "instructions", current_version: 1, review_status: "approved", plane_names: [] },
+    { id: "market-demo-demo-exchange-copy-trading-actions", name: "Demo Exchange copy trading actions", group_path: "market-demo/demo-exchange/copy-trading", kind: "instructions", current_version: 1, review_status: "approved", plane_names: [] },
+    { id: "market-demo-demo-exchange-spot-order-clarification", name: "Demo Exchange spot order clarification", group_path: "market-demo/demo-exchange/spot", kind: "instructions", current_version: 1, review_status: "approved", plane_names: [] },
+    { id: "market-demo-demo-exchange-user-streams", name: "Demo Exchange user streams", group_path: "market-demo/demo-exchange/streams", kind: "instructions", current_version: 1, review_status: "approved", plane_names: [] },
+    { id: "market-demo-market-overview-report", name: "Market overview report", group_path: "market-demo/market", kind: "instructions", current_version: 1, review_status: "approved", plane_names: [] },
+    { id: "market-demo-market-asset-report", name: "Asset market report", group_path: "market-demo/market", kind: "instructions", current_version: 1, review_status: "approved", plane_names: [] },
+    { id: "market-demo-market-forecast", name: "Asset market forecast", group_path: "market-demo/market", kind: "instructions", current_version: 1, review_status: "approved", plane_names: [] },
+    { id: "market-demo-market-source-mix", name: "Asset source mix", group_path: "market-demo/market", kind: "instructions", current_version: 1, review_status: "approved", plane_names: [] },
     {
-      id: "lt-demoapp-demoexchange-account-balances-with-extra-long-regression-suffix",
-      name: "DemoExchange account balances",
-      group_path: "demoexchange/account",
+      id: "market-demo-demo-exchange-account-balances-with-extra-long-regression-suffix",
+      name: "Demo Exchange account balances",
+      group_path: "demo-exchange/account",
       kind: "program",
       current_version: 2,
       review_status: "approved",
@@ -207,9 +207,9 @@ const skillsFactoryPayload = {
       plane_names: [],
     },
     {
-      id: "lt-demoapp-market-overview-report-with-extra-long-regression-suffix",
+      id: "market-demo-market-overview-report-with-extra-long-regression-suffix",
       name: "Market overview report",
-      group_path: "demoexchange/market",
+      group_path: "demo-exchange/market",
       kind: "instructions",
       current_version: 0,
       review_status: "",
@@ -243,7 +243,7 @@ async function mockApi(page, overrides = {}) {
   const modelLibraryPayload = overrides.modelLibrary || {
     items: [modelLibraryItem],
     roots: [],
-    nodes: ["store01"],
+    nodes: ["storage-a"],
     jobs: [],
   };
   await page.route("**/api/v1/**", async (route) => {
@@ -297,18 +297,18 @@ async function mockApi(page, overrides = {}) {
         peer_links: {
           items: [
             {
-              observer_node_name: "buildhost",
-              peer_node_name: "store01",
+              observer_node_name: "compute-b",
+              peer_node_name: "storage-a",
               state: "direct",
               same_lan: true,
-              peer_endpoint: "http://10.101.21.252:29999",
+              peer_endpoint: "http://192.0.2.252:29999",
             },
             {
-              observer_node_name: "store01",
-              peer_node_name: "buildhost",
+              observer_node_name: "storage-a",
+              peer_node_name: "compute-b",
               state: "direct",
               same_lan: true,
-              peer_endpoint: "http://10.101.21.13:29999",
+              peer_endpoint: "http://192.0.2.13:29999",
             },
           ],
           summary: { total: 2, direct: 2, partial: 0, stale: 0 },
@@ -319,7 +319,7 @@ async function mockApi(page, overrides = {}) {
       return json({
         observations: [
           {
-            node_name: "buildhost",
+            node_name: "compute-b",
             status: "idle",
             heartbeat_at: "2026-05-06 07:20:00",
             runtime_status: { available: true, runtime: { runtime_phase: "running" } },
@@ -342,7 +342,7 @@ async function mockApi(page, overrides = {}) {
             },
           },
           {
-            node_name: "store01",
+            node_name: "storage-a",
             status: "idle",
             heartbeat_at: "2026-05-06 07:20:00",
             runtime_status: { available: false, runtime: null },
@@ -364,18 +364,18 @@ async function mockApi(page, overrides = {}) {
       return json({
         items: [
           {
-            observer_node_name: "buildhost",
-            peer_node_name: "store01",
+            observer_node_name: "compute-b",
+            peer_node_name: "storage-a",
             state: "direct",
             same_lan: true,
-            peer_endpoint: "http://10.101.21.252:29999",
+            peer_endpoint: "http://192.0.2.252:29999",
           },
           {
-            observer_node_name: "store01",
-            peer_node_name: "buildhost",
+            observer_node_name: "storage-a",
+            peer_node_name: "compute-b",
             state: "direct",
             same_lan: true,
-            peer_endpoint: "http://10.101.21.13:29999",
+            peer_endpoint: "http://192.0.2.13:29999",
           },
         ],
       });
@@ -598,21 +598,21 @@ test("nodes page renders host roles, capacity, LAN peers, and node overview", as
   await page.getByRole("navigation", { name: "Nodes sections" }).getByRole("link", { name: "Nodes", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Naim nodes" })).toBeVisible();
 
-  const hpcCard = page.locator(".node-card").filter({ hasText: "buildhost" }).first();
+  const hpcCard = page.locator(".node-card").filter({ hasText: "compute-b" }).first();
   await expect(hpcCard.locator(".role-badges .tag", { hasText: "compute" })).toBeVisible();
   await expect(hpcCard.getByText("GPU count")).toBeVisible();
   await expect(hpcCard.getByText("LAN peers")).toBeVisible();
   await expect(hpcCard.getByText("1/1 direct")).toBeVisible();
 
-  const storageCard = page.locator(".node-card").filter({ hasText: "store01" }).first();
+  const storageCard = page.locator(".node-card").filter({ hasText: "storage-a" }).first();
   await expect(storageCard.locator(".role-badges .tag", { hasText: "storage" })).toBeVisible();
   await expect(storageCard).toContainText(/1[5-7] TB free/);
 
   await capturePrism(page, "fleet-populated");
   await hpcCard.getByRole("button", { name: /open node overview/i }).click();
-  const overviewDialog = page.getByRole("dialog", { name: /node overview buildhost/i });
+  const overviewDialog = page.getByRole("dialog", { name: /node overview compute-b/i });
   await expect(overviewDialog).toBeVisible();
-  await expect(page).toHaveURL(/\/nodes\/buildhost$/);
+  await expect(page).toHaveURL(/\/nodes\/compute-b$/);
   await expect(overviewDialog.getByText("Runtime", { exact: true })).toBeVisible();
   await expect(overviewDialog.getByText("running", { exact: true })).toBeVisible();
   await expect(overviewDialog.getByText("0 ms", { exact: true }).first()).toBeVisible();
@@ -769,7 +769,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     const responseSkill = planeField(page, "interaction.response_skill_id");
     await expect(responseSkill.locator("option")).toHaveCount(1);
     await page.getByRole("switch", { name: "Skills", exact: true }).check();
-    await page.getByRole("checkbox", { name: "Attach lt-demoapp-market-overview-report", exact: true }).check();
+    await page.getByRole("checkbox", { name: "Attach market-demo-market-overview-report", exact: true }).check();
     await responseSkill.selectOption({ index: 1 });
     await thinking.check();
 
@@ -786,7 +786,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
       reasoning_summaries_enabled: true,
       intermediate_output_enabled: false,
       response_protocol: "public-v1",
-      response_skill_id: "lt-demoapp-market-overview-report",
+      response_skill_id: "market-demo-market-overview-report",
     });
     expect(state.runtime.reasoning_parser).toBe("configured-parser");
   });
@@ -796,7 +796,7 @@ test("large model catalog keeps every action inside its row", async ({ page }) =
   const inventory = process.env.NAIM_MODEL_INVENTORY
     ? JSON.parse(await (await import("node:fs/promises")).readFile(process.env.NAIM_MODEL_INVENTORY, "utf8")).items : [];
   const samples = inventory.length ? inventory : modelLibraryStressItems;
-  const items = Array.from({ length: 40 }, (_, index) => ({ ...samples[index % samples.length], path: `${samples[index % samples.length].path}-${index}`, name: `${samples[index % samples.length].name} · ${index}`, referenced_by: ["maglev-production-service-on-gpu01", "speech-training-on-buildhost"] }));
+  const items = Array.from({ length: 40 }, (_, index) => ({ ...samples[index % samples.length], path: `${samples[index % samples.length].path}-${index}`, name: `${samples[index % samples.length].name} · ${index}`, referenced_by: ["demo-production-service-on-compute-a", "speech-training-on-compute-b"] }));
   await mockApi(page, { modelLibrary: { items, roots: [], nodes: hostdHosts, jobs: [] } });
   await page.goto("/models");
   await expect(page.getByText("Loaded 24 of 40")).toBeVisible();
@@ -930,7 +930,7 @@ test("Add model checks a repository and queues the selected quantization", async
       items: [modelLibraryItem],
       roots: [],
       nodes: [
-        { node_name: "store01", role_eligible: true, registration_state: "registered", session_state: "connected", storage_root: "/naim/storage" },
+        { node_name: "storage-a", role_eligible: true, registration_state: "registered", session_state: "connected", storage_root: "/naim/storage" },
         { node_name: "storage2", role_eligible: true, registration_state: "registered", session_state: "connected", storage_root: "/naim/archive" },
       ],
       jobs: [],
@@ -1132,7 +1132,7 @@ for (const result of ["completed", "failed"]) {
         }
         if (path === "/api/v1/model-library" && method === "GET" && job) {
           const items = job.status === "completed" ? [] : [modelLibraryItem];
-          return json({ items, roots: [], nodes: ["store01"], jobs: [job] });
+          return json({ items, roots: [], nodes: ["storage-a"], jobs: [job] });
         }
         return undefined;
       },
@@ -1168,17 +1168,17 @@ test("administrators reset node onboarding from the node page", async ({ page })
   let reset = 0;
   await mockApi(page, {
     handle: (route, path, json) => {
-      if (path === "/api/v1/hostd/hosts/buildhost/reset-onboarding") {
+      if (path === "/api/v1/hostd/hosts/compute-b/reset-onboarding") {
         reset += 1;
-        return json({ node_name: "buildhost", onboarding_key: "fixture-onboarding-key-not-real" });
+        return json({ node_name: "compute-b", onboarding_key: "fixture-onboarding-key-not-real" });
       }
       return undefined;
     },
   });
-  await page.goto("/nodes/buildhost");
-  const overview = page.getByRole("dialog", { name: /node overview buildhost/i });
+  await page.goto("/nodes/compute-b");
+  const overview = page.getByRole("dialog", { name: /node overview compute-b/i });
   await overview.getByRole("button", { name: "Reset onboarding", exact: true }).click();
-  await page.getByRole("dialog", { name: "Reset onboarding of node buildhost" }).getByRole("button", { name: "Reset onboarding", exact: true }).click();
+  await page.getByRole("dialog", { name: "Reset onboarding of node compute-b" }).getByRole("button", { name: "Reset onboarding", exact: true }).click();
   await expect(overview.getByText("fixture-onboarding-key-not-real")).toBeVisible();
   expect(reset).toBe(1);
 });
@@ -1240,7 +1240,7 @@ const INKLING_PATH =
 const inklingLibraryItem = {
   name: "Inkling-2-Mini-Uncensored",
   model_id: "OpenUncensored/Inkling-2-Mini-Uncensored",
-  node_name: "buildhost",
+  node_name: "compute-b",
   path: INKLING_PATH,
   paths: [INKLING_PATH],
   format: "model-directory",
@@ -1259,25 +1259,25 @@ const profile = (model) => ({
   max_prompt_tokens: 24576,
   completion_policy: { max_tokens: 4096, max_total_completion_tokens: 4096, max_continuations: 0, max_elapsed_time_ms: 150000, response_mode: "normal" },
 });
-const multiModelPlane = { name: "sampleapp-demo-shared", state: "running", plane_mode: "llm", generation: 24, applied_generation: 24 };
+const multiModelPlane = { name: "eventlab-demo-shared", state: "running", plane_mode: "llm", generation: 24, applied_generation: 24 };
 const multiModelDetail = {
-  name: "sampleapp-demo-shared",
-  plane_name: "sampleapp-demo-shared",
+  name: "eventlab-demo-shared",
+  plane_name: "eventlab-demo-shared",
   state: "running",
   desired_state_v2: {
     version: 2,
-    plane_name: "sampleapp-demo-shared",
+    plane_name: "eventlab-demo-shared",
     plane_mode: "llm",
     protected: true,
-    model: inklingModel("sampleapp-classifier"),
+    model: inklingModel("eventlab-classifier"),
     runtime: { engine: "vllm", distributed_backend: "mp", workers: 1, max_num_seqs: 1, gpu_memory_utilization: 0.42 },
-    placement: { execution_node: "buildhost" },
+    placement: { execution_node: "compute-b" },
     worker: { gpu_device: "0" },
     resources: { worker: { share_mode: "shared", gpu_fraction: 0.45, memory_cap_mb: 44000 } },
     models: [
       {
         name: "planner",
-        model: inklingModel("sampleapp-planner"),
+        model: inklingModel("eventlab-planner"),
         runtime: { gpu_memory_utilization: 0.42 },
         worker: { gpu_device: "0" },
         resources: { worker: { share_mode: "shared", gpu_fraction: 0.45, memory_cap_mb: 44000 } },
@@ -1355,7 +1355,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
 }
 
 function multiModelRoutes(route, path, json) {
-  if (path === "/api/v1/planes/sampleapp-demo-shared") return json(multiModelDetail);
+  if (path === "/api/v1/planes/eventlab-demo-shared") return json(multiModelDetail);
   return undefined;
 }
 
@@ -1365,13 +1365,13 @@ for (const viewport of viewports) {
     await mockApi(page, {
       planes: [multiModelPlane],
       handle: multiModelRoutes,
-      modelLibrary: { items: [inklingLibraryItem], roots: [], nodes: ["buildhost"], jobs: [] },
+      modelLibrary: { items: [inklingLibraryItem], roots: [], nodes: ["compute-b"], jobs: [] },
     });
-    await page.goto("/planes/sampleapp-demo-shared/edit?step=model");
+    await page.goto("/planes/eventlab-demo-shared/edit?step=model");
     await expect(page.locator(".plane-model-entry")).toHaveCount(1);
     const entry = page.locator(".plane-model-entry").first();
     await expect(entry.getByLabel("Model name", { exact: true })).toHaveValue("planner");
-    await expect(entry.getByLabel("Served model name", { exact: true })).toHaveValue("sampleapp-planner");
+    await expect(entry.getByLabel("Served model name", { exact: true })).toHaveValue("eventlab-planner");
     await expect(entry.getByLabel("GPU device")).toHaveValue("0");
     await expect(page.getByLabel("Profile action")).toHaveValue("planner");
     await expect(page.getByLabel("Profile analysis")).toHaveValue("primary");
@@ -1384,7 +1384,7 @@ for (const viewport of viewports) {
     await expect(added.getByLabel("Model name", { exact: true })).toHaveValue("model-1");
     await added.locator(".model-library-picker-row").first().click();
     await expect(added.getByLabel("Served model name", { exact: true })).toHaveValue("fixture-model");
-    await added.getByLabel("Served model name", { exact: true }).fill("sampleapp-reviewer");
+    await added.getByLabel("Served model name", { exact: true }).fill("eventlab-reviewer");
     await page.getByLabel("Profile analysis").selectOption("model-1");
     await expectNoHorizontalOverflow(page);
     await added.scrollIntoViewIfNeeded();
@@ -1394,7 +1394,7 @@ for (const viewport of viewports) {
     await page.getByText("Generated JSON", { exact: true }).click();
     const generated = page.locator("#plane-editor-json");
     await expect(generated).toContainText('"name": "model-1"');
-    await expect(generated).toContainText('"served_model_name": "sampleapp-reviewer"');
+    await expect(generated).toContainText('"served_model_name": "eventlab-reviewer"');
     await expect(generated).toContainText('"model": "model-1"');
   });
 }
@@ -1402,13 +1402,13 @@ for (const viewport of viewports) {
 for (const viewport of [{ width: 1440, height: 900 }, { width: 768, height: 1024 }, { width: 390, height: 844 }]) {
   test(`placement puts workers on worker nodes at ${viewport.width}px`, async ({ page }) => {
     await openNewPlaneEditor(page, viewport);
-    await expect(page.getByText(/^All services and workers on buildhost/)).toBeVisible();
+    await expect(page.getByText(/^All services and workers on compute-b/)).toBeVisible();
     await openMoreSettings(page, "Placement");
     await page.getByRole("button", { name: "Add to Worker nodes", exact: true }).click();
     await planeField(page, "placement.worker_nodes.0").fill("gpu-a");
     await expect(page.getByText(/workers on gpu-a\.$/)).toBeVisible();
-    await planeField(page, "placement.services.app").fill("store01");
-    await expect(page.getByText(/app on store01; workers on gpu-a\.$/)).toBeVisible();
+    await planeField(page, "placement.services.app").fill("storage-a");
+    await expect(page.getByText(/app on storage-a; workers on gpu-a\.$/)).toBeVisible();
     await expectNoHorizontalOverflow(page);
     await capturePrism(page, "placement-worker-nodes");
 
@@ -1421,7 +1421,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 768, height: 1024
     await capturePrism(page, "application");
 
     const generated = await generatedPlane(page);
-    expect(generated.placement).toEqual({ execution_node: "buildhost", worker_nodes: ["gpu-a"], services: { app: "store01" } });
+    expect(generated.placement).toEqual({ execution_node: "compute-b", worker_nodes: ["gpu-a"], services: { app: "storage-a" } });
     expect(generated.app).toEqual({
       enabled: true, image: "registry.example/web:1", env: { MODE: "demo", URL: "http://a/?x=1" }, storage: { size_gb: 8 },
     });
@@ -1606,11 +1606,11 @@ const keepFieldsState = {
   protected: false,
   runtime: { engine: "llama.cpp", gpu_backend: "cuda", workers: 1, max_model_len: 32768, max_num_seqs: 4, gpu_memory_utilization: 0.9, enable_prefix_caching: false },
   network: { gateway_port: 18084, inference_port: 18094, server_name: "keep-fields-demo.local", rendezvous_port: 29500 },
-  placement: { execution_node: "buildhost" },
+  placement: { execution_node: "compute-b" },
   resources: { worker: { placement_mode: "auto", share_mode: "exclusive", gpu_fraction: 1, memory_cap_mb: 24576 }, shared_disk_gb: 40 },
   model: {
     source: { type: "library", ref: "Qwen/Qwen3.6-35B-A3B", path: LONG_SOURCE_PATH },
-    materialization: { mode: "reference", local_path: LONG_SOURCE_PATH, source_node_name: "store01", keep_source: true },
+    materialization: { mode: "reference", local_path: LONG_SOURCE_PATH, source_node_name: "storage-a", keep_source: true },
     served_model_name: "keep-fields-demo",
   },
   interaction: {
@@ -1687,7 +1687,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 768, height: 1024
     const name = "keep-fields-demo";
     const plane = { name, state: "running", plane_mode: "llm", generation: 3, applied_generation: 3, staged_update: false };
     const requests = [];
-    let reason = "desired-state v2 runtime.max_num_seqs is too high for the free GPU memory of buildhost";
+    let reason = "desired-state v2 runtime.max_num_seqs is too high for the free GPU memory of compute-b";
     let dashboards = 0;
     await mockApi(page, {
       planes: [plane],
@@ -1706,7 +1706,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 768, height: 1024
             contentType: "application/json",
             body: JSON.stringify({
               status: "error", plane_state: "stopped",
-              error: { code: "start_refused", message: "The plane is stopped. It cannot start: node buildhost is not connected" },
+              error: { code: "start_refused", message: "The plane is stopped. It cannot start: node compute-b is not connected" },
             }),
           });
         }
@@ -1763,7 +1763,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     await page.setViewportSize(viewport);
     const name = "keep-fields-demo";
     const writes = [];
-    const loss = "The Skills service will not run. The plane does not use its stored data after the next start. The disk stays on the node buildhost.";
+    const loss = "The Skills service will not run. The plane does not use its stored data after the next start. The disk stays on the node compute-b.";
     const advice = "Knowledge is on, but no record is selected.";
     let conflict = true;
     await mockApi(page, {
@@ -1836,7 +1836,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 768, height: 1024
             contentType: "application/json",
             body: JSON.stringify({
               status: "error", plane_state: "stopped",
-              error: { code: "start_refused", message: "The plane is stopped. It cannot start: node buildhost is not connected" },
+              error: { code: "start_refused", message: "The plane is stopped. It cannot start: node compute-b is not connected" },
             }),
           });
         }
@@ -1847,7 +1847,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 768, height: 1024
     await page.goto("/planes");
     await page.getByRole("button", { name: "Restart", exact: true }).first().click();
     await expect(page.locator(".error-banner")).toHaveText(
-      "alpha: The plane is stopped. It cannot start: node buildhost is not connected",
+      "alpha: The plane is stopped. It cannot start: node compute-b is not connected",
     );
     await expectNoHorizontalOverflow(page);
     await capturePrism(page, "plane-list-restart-refused");
@@ -1863,7 +1863,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 768, height: 1024
     // The error goes to the page of its plane and ends when the user leaves that page.
     await page.getByRole("button", { name: /^plane alpha / }).click();
     await expect(page.locator(".error-banner").first()).toHaveText(
-      "The plane is stopped. It cannot start: node buildhost is not connected",
+      "The plane is stopped. It cannot start: node compute-b is not connected",
     );
     await page.getByRole("link", { name: "All planes" }).click();
     await page.getByRole("button", { name: /^plane beta / }).click();

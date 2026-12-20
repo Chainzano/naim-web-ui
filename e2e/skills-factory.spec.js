@@ -94,11 +94,11 @@ function programVersion(version, review, extra = {}) {
 
 function buildState() {
   const skills = [
-    { id: "csv-report", name: "CSV report", group_path: "data/tables", internal: false, current_version: 3, blocked_reason: "", kind: "program", usage_summary: "The user asks for totals of a CSV table.", review_status: "approved", plane_names: ["maglev", "demoapp-assistant"], created_at: "2026-11-21T09:30:00Z", updated_at: "2026-11-26T09:41:00Z" },
-    { id: "table-read", name: "Table read", group_path: "data/tables", internal: true, current_version: 2, blocked_reason: "", kind: "program", usage_summary: "Read a table from a granted file.", review_status: "approved", plane_names: ["maglev"] },
+    { id: "csv-report", name: "CSV report", group_path: "data/tables", internal: false, current_version: 3, blocked_reason: "", kind: "program", usage_summary: "The user asks for totals of a CSV table.", review_status: "approved", plane_names: ["demo-plane", "demoapp-assistant"], created_at: "2026-11-21T09:30:00Z", updated_at: "2026-11-26T09:41:00Z" },
+    { id: "table-read", name: "Table read", group_path: "data/tables", internal: true, current_version: 2, blocked_reason: "", kind: "program", usage_summary: "Read a table from a granted file.", review_status: "approved", plane_names: ["demo-plane"] },
     { id: "pdf-word-count", name: "PDF word count", group_path: "documents", internal: false, current_version: 1, blocked_reason: "parent table-read v2 was revoked; tests on v1 failed", kind: "program", usage_summary: "Count words in a PDF on the device.", review_status: "approved", plane_names: ["demoapp-assistant"] },
-    { id: "answer-style", name: "Answer style", group_path: "code-agent", internal: true, current_version: 1, blocked_reason: "", kind: "instructions", usage_summary: "Answer in short sentences.", review_status: "approved", plane_names: ["maglev"] },
-    { id: "market-overview", name: "Market overview", group_path: "lt-demoapp/market", internal: false, current_version: 0, blocked_reason: "", kind: "", usage_summary: "", review_status: "", plane_names: [] },
+    { id: "answer-style", name: "Answer style", group_path: "code-agent", internal: true, current_version: 1, blocked_reason: "", kind: "instructions", usage_summary: "Answer in short sentences.", review_status: "approved", plane_names: ["demo-plane"] },
+    { id: "market-overview", name: "Market overview", group_path: "market-demo/market", internal: false, current_version: 0, blocked_reason: "", kind: "", usage_summary: "", review_status: "", plane_names: [] },
   ];
   const versions = {
     "csv-report": [
@@ -126,9 +126,9 @@ function buildState() {
     "market-overview": [],
   };
   const planeSkills = {
-    maglev: [
+    "demo-plane": [
       { id: "csv-report", enabled: true, session_ids: ["sess-7f2a"], naim_links: [], allowed_effects: ["read"] },
-      { id: "answer-style", enabled: false, session_ids: [], naim_links: ["naim://maglev/style"], allowed_effects: ["read"] },
+      { id: "answer-style", enabled: false, session_ids: [], naim_links: ["naim://demo-plane/style"], allowed_effects: ["read"] },
     ],
   };
   return { skills, versions, planeSkills, requests: [] };
@@ -152,7 +152,7 @@ async function mockSkillsApi(page, state) {
     if (method !== "GET") state.requests.push({ method, path, body });
 
     if (path === "/api/v1/planes") {
-      return json({ items: [{ name: "maglev", state: "running", desired_state_v2: { skills: { enabled: true } } }] });
+      return json({ items: [{ name: "demo-plane", state: "running", desired_state_v2: { skills: { enabled: true } } }] });
     }
     if (path === "/api/v1/skills-factory" && method === "GET") {
       return json({ skills: state.skills, groups: [{ path: "data/tables" }, { path: "documents" }] });
@@ -330,13 +330,13 @@ test.describe("Skills Factory v2", () => {
     await createForm.getByRole("button", { name: "Create skill" }).click();
     await expect(createForm.getByRole("alert")).toContainText("Id must start with a lowercase letter");
     await createForm.getByLabel("Id (optional)").fill("refund-policy");
-    await createForm.getByLabel("Group path").fill("lt-demoapp/support");
+    await createForm.getByLabel("Group path").fill("market-demo/support");
     await createForm.getByRole("button", { name: "Create skill" }).click();
     await expect(page.getByRole("heading", { name: "Refund policy" })).toBeVisible();
     expect(state.requests).toContainEqual({
       method: "POST",
       path: "/api/v1/skills-factory",
-      body: { id: "refund-policy", name: "Refund policy", group_path: "lt-demoapp/support", internal: false },
+      body: { id: "refund-policy", name: "Refund policy", group_path: "market-demo/support", internal: false },
     });
 
     await expect(page.getByRole("heading", { name: "New instructions version" })).toBeVisible();
@@ -363,8 +363,8 @@ test.describe("Skills Factory v2", () => {
   test("plane skills: attach, edit binding, detach", async ({ page }, testInfo) => {
     const state = buildState();
     await mockSkillsApi(page, state);
-    await page.goto("/skills?view=plane&plane=maglev");
-    await expect(page.getByRole("heading", { name: "maglev" })).toBeVisible();
+    await page.goto("/skills?view=plane&plane=demo-plane");
+    await expect(page.getByRole("heading", { name: "demo-plane" })).toBeVisible();
     const attached = page.locator(".plane-skills-panel .list-card");
     await expect(attached).toHaveCount(2);
     await page.getByLabel("Skills Factory skill").selectOption("table-read");
@@ -377,19 +377,19 @@ test.describe("Skills Factory v2", () => {
     await page.getByRole("button", { name: "Save binding" }).click();
     expect(state.requests).toContainEqual({
       method: "PATCH",
-      path: "/api/v1/planes/maglev/skills/answer-style",
-      body: { enabled: false, session_ids: ["sess-1", "sess-2"], naim_links: ["naim://maglev/style"], allowed_effects: ["read"] },
+      path: "/api/v1/planes/demo-plane/skills/answer-style",
+      body: { enabled: false, session_ids: ["sess-1", "sess-2"], naim_links: ["naim://demo-plane/style"], allowed_effects: ["read"] },
     });
     await attached.filter({ hasText: "Table read" }).getByRole("button", { name: "Detach" }).click();
     await page.getByRole("dialog", { name: "Detach skill" }).getByRole("button", { name: "Detach" }).click();
     await expect(attached).toHaveCount(2);
-    expect(state.requests).toContainEqual({ method: "POST", path: "/api/v1/planes/maglev/skills/table-read/attach", body: null });
+    expect(state.requests).toContainEqual({ method: "POST", path: "/api/v1/planes/demo-plane/skills/table-read/attach", body: null });
   });
 
   test("plane skills: allowed program effects of a binding", async ({ page }, testInfo) => {
     const state = buildState();
     await mockSkillsApi(page, state);
-    await page.goto("/skills?view=plane&plane=maglev");
+    await page.goto("/skills?view=plane&plane=demo-plane");
     const attached = page.locator(".plane-skills-panel .list-card");
     const csv = attached.filter({ hasText: "CSV report" });
     await expect(csv.getByText("Effects: read", { exact: true })).toBeVisible();
@@ -412,7 +412,7 @@ test.describe("Skills Factory v2", () => {
     await page.getByRole("button", { name: "Save binding" }).click();
     expect(state.requests).toContainEqual({
       method: "PATCH",
-      path: "/api/v1/planes/maglev/skills/csv-report",
+      path: "/api/v1/planes/demo-plane/skills/csv-report",
       body: { enabled: true, session_ids: ["sess-7f2a"], naim_links: [], allowed_effects: ["read", "network"] },
     });
     await expect(csv.getByText("Effects: read, network", { exact: true })).toBeVisible();

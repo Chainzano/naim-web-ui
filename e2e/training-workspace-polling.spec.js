@@ -3,7 +3,7 @@ import { naimContracts } from "../naimContracts.js";
 
 test("opening the editor stops hidden history and job streams, and History refreshes on return", async ({ page }) => {
   const calls = new Map();
-  const job = { id: "saved-job", output_name: "Completed source", status: "completed", method: "dataset_prepare", node_name: "store01" };
+  const job = { id: "saved-job", output_name: "Completed source", status: "completed", method: "dataset_prepare", node_name: "storage-a" };
   await page.clock.install();
   await page.route("**/api/v1/**", async route => {
     const path = new URL(route.request().url()).pathname;

@@ -98,7 +98,7 @@ describe("PlaneSkillsPanel", () => {
         <PlaneSkillsPanel
           dialog={{
             open: true,
-            planeName: "maglev",
+            planeName: "demo-plane",
             items: [
               {
                 id: "csv-report",
@@ -146,7 +146,7 @@ function renderBinding({ kind, allowedEffects, itemEffects }) {
       <PlaneSkillsPanel
         dialog={{
           open: true,
-          planeName: "demoapp",
+          planeName: "market-demo",
           items: [
             {
               id: "kv-count",

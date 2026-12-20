@@ -14,15 +14,15 @@ function newDialog() {
     templates: planeTemplates,
     storedState: null,
     serverErrors: ["old message"],
-    state: newPlaneState(planeTemplates.llm, "buildhost", "store01"),
+    state: newPlaneState(planeTemplates.llm, "compute-b", "storage-a"),
   };
 }
 
 describe("plane state", () => {
   it("starts a new plane on the default nodes", () => {
     const { state } = newDialog();
-    expect(state.placement.execution_node).toBe("buildhost");
-    expect(state.model.materialization.source_node_name).toBe("store01");
+    expect(state.placement.execution_node).toBe("compute-b");
+    expect(state.model.materialization.source_node_name).toBe("storage-a");
   });
 
   it("derives names from the plane name until the operator writes another one", () => {

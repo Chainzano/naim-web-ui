@@ -86,7 +86,7 @@ export function foregroundPlanes(planes, count = 10, needCount = 8) {
 }
 
 // The name of a plane on its tower: without the district prefix, which is
-// the same for all towers of the street ("demoapp-ai-chat-1" in DemoApp AI = "chat-1").
+// the same for all towers of the street ("market-assistant-chat-1" in Market Assistant = "chat-1").
 export function shortName(plane) {
   const prefix = `${String(plane.district || "").toLowerCase().replace(/[^a-z0-9]+/g, "-")}-`;
   return prefix.length > 1 && plane.name.startsWith(prefix) && plane.name.length > prefix.length

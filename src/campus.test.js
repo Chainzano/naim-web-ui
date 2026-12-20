@@ -52,15 +52,15 @@ describe("campus data", () => {
 
   it("filters by district, plant, status, needs and words", () => {
     const planes = [
-      plane("demoapp-chat", "slow", { district: "DemoApp AI", needs: 1 }),
-      plane("demoapp-search", "ok", { district: "DemoApp AI", plants: ["rack-b"] }),
-      plane("sampleapp-main", "slow"),
+      plane("market-chat", "slow", { district: "Market Assistant", needs: 1 }),
+      plane("market-search", "ok", { district: "Market Assistant", plants: ["rack-b"] }),
+      plane("eventlab-main", "slow"),
     ];
     const pick = (text) => filterPlanes(planes, parseFilter(text)).map((item) => item.name);
-    expect(pick('district:"DemoApp AI"')).toEqual(["demoapp-chat", "demoapp-search"]);
-    expect(pick("status:slow needs")).toEqual(["demoapp-chat"]);
-    expect(pick("plant:rack-b")).toEqual(["demoapp-search"]);
-    expect(pick("FABRI")).toEqual(["sampleapp-main"]);
+    expect(pick('district:"Market Assistant"')).toEqual(["market-chat", "market-search"]);
+    expect(pick("status:slow needs")).toEqual(["market-chat"]);
+    expect(pick("plant:rack-b")).toEqual(["market-search"]);
+    expect(pick("EVENTLAB")).toEqual(["eventlab-main"]);
   });
 
   it("lights the lamps of non-zero counts", () => {

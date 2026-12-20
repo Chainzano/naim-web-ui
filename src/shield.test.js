@@ -11,14 +11,14 @@ import {
 
 const hosts = [
   {
-    node_name: "buildhost",
-    plane_name: "lt-demoapp",
-    observed_state: { instances: [{ plane_name: "sampleapp-train" }] },
+    node_name: "compute-b",
+    plane_name: "market-demo",
+    observed_state: { instances: [{ plane_name: "eventlab-train" }] },
     gpu_telemetry: { summary: { total_vram_mb: 1000, used_vram_mb: 950 } },
   },
   {
     node_name: "main",
-    instance_runtimes: { items: [{ plane_name: "lt-demoapp" }] },
+    instance_runtimes: { items: [{ plane_name: "market-demo" }] },
     cpu_telemetry: { summary: { total_memory_bytes: 200, used_memory_bytes: 50 } },
   },
 ];
@@ -27,8 +27,8 @@ const status = (host) => (host.node_name === "main" ? { indicatorClass: "is-crit
 describe("control board view model", () => {
   it("links planes to the nodes that run them", () => {
     const byNode = planesByNode(hosts);
-    expect([...byNode.get("buildhost")].sort()).toEqual(["sampleapp-train", "lt-demoapp"]);
-    expect([...byNode.get("main")]).toEqual(["lt-demoapp"]);
+    expect([...byNode.get("compute-b")].sort()).toEqual(["eventlab-train", "market-demo"]);
+    expect([...byNode.get("main")]).toEqual(["market-demo"]);
     expect(planesByNode([{ node_name: "" }]).size).toBe(0);
   });
 
@@ -47,12 +47,12 @@ describe("control board view model", () => {
   });
 
   it("builds the mimic diagram", () => {
-    const mimic = buildMimic(hosts, [{ name: "lt-demoapp", state: "running", plane_mode: "llm" }, { name: "lx", state: "stopped" }], status);
+    const mimic = buildMimic(hosts, [{ name: "market-demo", state: "running", plane_mode: "llm" }, { name: "lx", state: "stopped" }], status);
     expect(mimic.nodes.map((node) => [node.name, node.status, node.statusLabel])).toEqual([
-      ["buildhost", "is-healthy", "ready"],
+      ["compute-b", "is-healthy", "ready"],
       ["main", "is-critical", "stale"],
     ]);
-    expect(mimic.feeders[0]).toMatchObject({ name: "lt-demoapp", readout: "RUN", line: "llm", nodes: ["buildhost", "main"] });
+    expect(mimic.feeders[0]).toMatchObject({ name: "market-demo", readout: "RUN", line: "llm", nodes: ["compute-b", "main"] });
     expect(mimic.feeders[1]).toMatchObject({ readout: "OFF", line: "off", nodes: [] });
     expect(mimic.busBottom).toBeGreaterThan(mimic.busTop);
     expect(mimic.height).toBeGreaterThan(mimic.feeders[1].y);
@@ -98,7 +98,7 @@ describe("control board view model", () => {
       training: "amber",
       knowledge: "red",
     });
-    expect(windows.find((item) => item.key === "memory").detail).toBe("buildhost 95%");
+    expect(windows.find((item) => item.key === "memory").detail).toBe("compute-b 95%");
     expect(windows.find((item) => item.key === "node-down").detail).toBe("main");
     // The controller gives the levels.
     const alarm = (alarmLevels) =>

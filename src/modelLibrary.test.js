@@ -150,10 +150,10 @@ describe("model library uploader helpers", () => {
   });
 
   it("describes a model deletion", () => {
-    const job = { job_kind: "deletion", status: "running", node_name: "store01" };
+    const job = { job_kind: "deletion", status: "running", node_name: "storage-a" };
     expect(isActiveModelDeletion(job)).toBe(true);
     expect(isActiveModelDeletion({ ...job, job_kind: "download" })).toBe(false);
-    expect(modelDeletionSummary(job)).toBe("Files are being deleted on the node store01.");
+    expect(modelDeletionSummary(job)).toBe("Files are being deleted on the node storage-a.");
     expect(modelDeletionSummary({ status: "failed", deleted_paths: ["/a"], remaining_paths: ["/b", "/c"] }))
       .toBe("Files deleted: 1. Files left: 2.");
   });

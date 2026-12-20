@@ -22,11 +22,11 @@ it("shows a quality goal once when publication retains the model report", () => 
 it("shows file-only outputs without an empty speech quality table", () => {
   const run = { status:"completed", stages:[{key:"restore",label:"Restore dataset",result:{outputs:{output:{
     kind:"dataset",format:"naim-speech-dataset-v1",sha256:"version-a",file_count:12,size_bytes:2097152,
-    splits:{train:8,validation:2,test:2},storage_publication:{node_name:"store01",status:"verified"},
+    splits:{train:8,validation:2,test:2},storage_publication:{node_name:"storage-a",status:"verified"},
   }}}}] };
   const output = renderToStaticMarkup(<WorkflowResults run={run} />);
   expect(output).toContain("Restore dataset · output");
-  expect(output).toContain("store01 · verified");
+  expect(output).toContain("storage-a · verified");
   expect(output).toContain("train records");
   expect(output).toContain("2 MiB");
   expect(output).not.toContain("<table");
@@ -34,10 +34,10 @@ it("shows file-only outputs without an empty speech quality table", () => {
 
 it("shows the actual target node for a remote report without a source job", () => {
   const run = { status:"completed", stages:[{key:"target",label:"Device check",
-    controller_check:{state:"completed",node_name:"gpu01-bcc9",assignment_id:42},
+    controller_check:{state:"completed",node_name:"compute-a-host",assignment_id:42},
     result:{outputs:{report:{kind:"report",complete:true,node_name:"original-copy",evaluation:{wer:.17}}}},
   }] };
   const output = renderToStaticMarkup(<WorkflowResults run={run} />);
-  expect(output).toContain("<td>gpu01-bcc9</td>");
+  expect(output).toContain("<td>compute-a-host</td>");
   expect(output).not.toContain("original-copy");
 });

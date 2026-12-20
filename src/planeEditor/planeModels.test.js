@@ -17,7 +17,7 @@ function plannerEntry() {
   entry = withAdditionalModel(entry, template);
   expect(entry).toMatchObject({ worker: { gpu_device: "0" }, model: { served_model_name: "inkling" } });
   entry = updatePlaneModelEntry(entry, "name", "planner");
-  entry = updatePlaneModelEntry(entry, "servedModelName", "sampleapp-planner");
+  entry = updatePlaneModelEntry(entry, "servedModelName", "eventlab-planner");
   entry = updatePlaneModelEntry(entry, "gpuMemoryUtilization", "0.42");
   entry = withAdditionalModel(entry, template);
   return entry;
@@ -33,7 +33,7 @@ describe("plane models", () => {
     expect(entry.model.source.path).toBe("/models/inkling");
     expect(planeModelFields(entry)).toMatchObject({
       name: "planner",
-      servedModelName: "sampleapp-planner",
+      servedModelName: "eventlab-planner",
       gpuDevice: "0",
       gpuMemoryUtilization: 0.42,
     });

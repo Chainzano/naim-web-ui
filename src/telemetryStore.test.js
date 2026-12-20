@@ -88,10 +88,10 @@ describe("telemetryStore", () => {
 
   it("scopes aggregate node frames to a selected plane", () => {
     const frame = {
-      node_name: "buildhost",
+      node_name: "compute-b",
       sequence: 1000,
       instance_runtime: [
-        { instance_name: "worker-maglev-service", plane_name: "maglev-service", ready: true },
+        { instance_name: "worker-demo-service", plane_name: "demo-service", ready: true },
         { instance_name: "worker-lt-cypher-ai", plane_name: "lt-cypher-ai", ready: false },
       ],
       gpu: {
@@ -99,7 +99,7 @@ describe("telemetryStore", () => {
           {
             gpu_device: "0",
             processes: [
-              { instance_name: "worker-maglev-service", used_vram_mb: 100 },
+              { instance_name: "worker-demo-service", used_vram_mb: 100 },
               { instance_name: "worker-lt-cypher-ai", used_vram_mb: 200 },
             ],
           },
@@ -107,17 +107,17 @@ describe("telemetryStore", () => {
       },
     };
 
-    const scoped = scopeTelemetryFrameToPlane(frame, "maglev-service");
-    expect(scoped.plane_name).toBe("maglev-service");
+    const scoped = scopeTelemetryFrameToPlane(frame, "demo-service");
+    expect(scoped.plane_name).toBe("demo-service");
     expect(scoped.instance_runtime).toHaveLength(1);
     expect(scoped.plane_ready_instance_count).toBe(1);
     expect(scoped.gpu.devices[0].processes).toHaveLength(1);
 
-    const result = reduceTelemetryStore(createTelemetryStore(), [frame], "maglev-service");
+    const result = reduceTelemetryStore(createTelemetryStore(), [frame], "demo-service");
     expect(result.changed).toBe(true);
-    expect(result.store.byNode.buildhost.plane_name).toBe("maglev-service");
-    expect(result.store.byNode.buildhost.instance_runtime[0].instance_name).toBe(
-      "worker-maglev-service",
+    expect(result.store.byNode["compute-b"].plane_name).toBe("demo-service");
+    expect(result.store.byNode["compute-b"].instance_runtime[0].instance_name).toBe(
+      "worker-demo-service",
     );
   });
 });

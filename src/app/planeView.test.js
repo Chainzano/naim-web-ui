@@ -22,8 +22,8 @@ function replicaState() {
 describe("plane links", () => {
   it("lists only the replicas on other nodes", () => {
     const links = planeLinksFromDesiredState(replicaState(), [
-      { node_name: "node-a", link_address: "10.102.0.1" },
-      { node_name: "node-b", link_address: "10.102.0.2" },
+      { node_name: "node-a", link_address: "198.51.100.1" },
+      { node_name: "node-b", link_address: "198.51.100.2" },
     ]);
     expect(links).toEqual([
       {
@@ -31,7 +31,7 @@ describe("plane links", () => {
         fromNode: "node-a",
         toNode: "node-b",
         port: 8000,
-        linkAddress: "10.102.0.2",
+        linkAddress: "198.51.100.2",
       },
     ]);
   });
@@ -51,7 +51,7 @@ describe("plane links", () => {
 describe("interaction reasons", () => {
   it("shows the GPU memory check text", () => {
     const detail =
-      "not enough GPU memory for the model on node buildhost: GPU 2 needs 22135 MiB, the plane share is 20000 MiB, short 2135 MiB";
+      "not enough GPU memory for the model on node compute-b: GPU 2 needs 22135 MiB, the plane share is 20000 MiB, short 2135 MiB";
     expect(interactionReasonMessage({ reason: "gpu_memory_insufficient", failure_detail: detail })).toBe(detail);
     expect(interactionReasonMessage({ reason: "gpu_memory_insufficient" })).toMatch(/GPU memory/);
   });

@@ -75,7 +75,7 @@ async function installBulk(page, testInfo, calls, options = {}) {
 test("the inbox groups permits and questions and signs them in groups", async ({ page }, testInfo) => {
   const calls = [];
   await installBulk(page, testInfo, calls);
-  await page.goto("/campus/districts/DemoApp%20AI?panel=inbox");
+  await page.goto("/campus/districts/Market%20Assistant?panel=inbox");
   const inbox = page.locator(".campus-inbox");
   await expect(inbox.getByRole("heading", { name: /^Needs me · / })).toBeVisible();
   const restart = inbox.getByRole("region", { name: /^service_restart: / });
@@ -89,7 +89,7 @@ test("the inbox groups permits and questions and signs them in groups", async ({
   await shot(page, testInfo, "bulk-inbox", ".campus-inbox");
 
   // A group of normal permits: one signature after a confirmation.
-  const restartItems = buildInbox(campus, "DemoApp AI").items.filter((item) => item.tool === "service_restart");
+  const restartItems = buildInbox(campus, "Market Assistant").items.filter((item) => item.tool === "service_restart");
   await restart.getByRole("button", { name: `Sign all ${restartItems.length}` }).click();
   await expect(restart.getByRole("alert")).toContainText(`Sign ${restartItems.length} permits`);
   await restart.getByRole("button", { name: `Sign ${restartItems.length}`, exact: true }).click();
@@ -101,7 +101,7 @@ test("the inbox groups permits and questions and signs them in groups", async ({
   const form = remove.getByRole("group", { name: "Rule for file_delete" });
   await expect(form.getByRole("checkbox")).toHaveCount(3);
   await form.getByRole("checkbox", { name: "/var/tmp/old-runs" }).uncheck();
-  const removeItems = buildInbox(campus, "DemoApp AI").items.filter((item) => item.tool === "file_delete");
+  const removeItems = buildInbox(campus, "Market Assistant").items.filter((item) => item.tool === "file_delete");
   const covered = removeItems.filter((item) => item.arguments.path !== "/var/tmp/old-runs");
   await expect(form).toContainText(`covers ${covered.length} permits of ${removeItems.length}`);
   await shot(page, testInfo, "bulk-rule", ".campus-rule-form");
@@ -131,7 +131,7 @@ test("the inbox groups permits and questions and signs them in groups", async ({
 test("a refused group signature shows the refused items", async ({ page }, testInfo) => {
   const calls = [];
   await installBulk(page, testInfo, calls, { refuse: true });
-  await page.goto("/campus/districts/DemoApp%20AI?panel=inbox");
+  await page.goto("/campus/districts/Market%20Assistant?panel=inbox");
   const restart = page.getByRole("region", { name: /^service_restart: / });
   await restart.getByRole("button", { name: /^Sign all/ }).click();
   await restart.getByRole("button", { name: /^Sign \d+$/ }).click();
@@ -142,12 +142,12 @@ test("a refused group signature shows the refused items", async ({ page }, testI
 test("a refused rule shows its reason and signs nothing", async ({ page }, testInfo) => {
   const calls = [];
   await installBulk(page, testInfo, calls, { refuseRule: true });
-  await page.goto("/campus/districts/DemoApp%20AI?panel=inbox");
+  await page.goto("/campus/districts/Market%20Assistant?panel=inbox");
   const remove = page.getByRole("region", { name: /^file_delete: / });
   await remove.getByRole("button", { name: "Sign with a rule…" }).click();
   await remove.getByRole("button", { name: /^Save the rule and sign/ }).click();
   const alert = page.locator(".campus-inbox").getByRole("alert").last();
-  await expect(alert).toHaveText(/^Nothing is signed\. demoapp-ai-\S+ did not accept the rule: .* must name a tool with effect dangerous$/);
+  await expect(alert).toHaveText(/^Nothing is signed\. market-assistant-\S+ did not accept the rule: .* must name a tool with effect dangerous$/);
   expect(await seriousViolations(page)).toEqual([]);
   expect(calls.map(([path]) => path.split(" ")[0])).toEqual(["POST"]);
   await shot(page, testInfo, "bulk-rule-refused", ".campus-inbox");
@@ -156,10 +156,10 @@ test("a refused rule shows its reason and signs nothing", async ({ page }, testI
 test("the order desk sends a goal to a district in waves and controls the rollout", async ({ page }, testInfo) => {
   const calls = [];
   await installBulk(page, testInfo, calls);
-  await page.goto("/campus/districts/DemoApp%20AI");
+  await page.goto("/campus/districts/Market%20Assistant");
   const desk = page.getByRole("form", { name: "Order desk" });
   const target = desk.getByLabel("Goal for");
-  const withOffice = campus.planes.filter((plane) => plane.district === "DemoApp AI" && plane.office).map((plane) => plane.name);
+  const withOffice = campus.planes.filter((plane) => plane.district === "Market Assistant" && plane.office).map((plane) => plane.name);
   await target.selectOption("district");
   await expect(desk.getByRole("button", { name: `Give goal to ${withOffice.length}` })).toBeDisabled();
   await desk.getByLabel("Goal text").fill("Find the risks of the night and plan safe actions.");
@@ -178,8 +178,8 @@ test("the order desk sends a goal to a district in waves and controls the rollou
   await expect(rollouts.getByRole("button", { name: "Pause" })).toBeVisible();
 
   // A filter result in waves of 25%.
-  await page.goto("/campus/districts/DemoApp%20AI?q=needs");
-  const needs = campus.planes.filter((plane) => plane.district === "DemoApp AI" && plane.office && plane.needs > 0).map((plane) => plane.name);
+  await page.goto("/campus/districts/Market%20Assistant?q=needs");
+  const needs = campus.planes.filter((plane) => plane.district === "Market Assistant" && plane.office && plane.needs > 0).map((plane) => plane.name);
   await target.selectOption("filter");
   await desk.getByLabel("Waves of").selectOption("25");
   await desk.getByLabel("Goal text").fill("Answer the open questions.");

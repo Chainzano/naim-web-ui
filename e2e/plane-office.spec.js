@@ -53,8 +53,8 @@ const officeState = {
     {
       id: "goal-2",
       state: "needs_input",
-      origin: "sampleapp",
-      text: "SampleApp sampleapp.streaming-risk-assessment (analysis-7)",
+      origin: "eventlab",
+      text: "Event Lab eventlab.streaming-risk-assessment (analysis-7)",
       question: "Which shop do you use for filters?",
       card_state: "pending",
       created_at: Date.UTC(2026, 11, 8, 17, 40),
@@ -88,8 +88,8 @@ const officeState = {
     {
       id: "goal-4",
       state: "done",
-      origin: "sampleapp",
-      text: "SampleApp sampleapp.event-pattern.admission (analysis-12)",
+      origin: "eventlab",
+      text: "Event Lab eventlab.event-pattern.admission (analysis-12)",
       card_state: "ready",
       card_title: "Admission analysis of node events",
       card_summary: "Decide whether the node inventory events go into the signal pipeline.",
@@ -104,16 +104,16 @@ const officeState = {
         contradicting_event_ids: [],
         disposition: "aggregate",
         policy_ttl_seconds: 86400,
-        reason: "Node inventory MODIFIED events for sampleapp-worker nodes are routine cluster housekeeping. 14932 events over 10 days at stable INFO severity with no operational degradation.",
+        reason: "Node inventory MODIFIED events for eventlab-worker nodes are routine cluster housekeeping. 14932 events over 10 days at stable INFO severity with no operational degradation.",
         signal_role: "routine",
         supporting_event_ids: ["evt-eeeae31e622ffb80133029c2", "evt-9172bf5840229ba6de2a90b3"],
       }),
     },
   ],
   tasks: [
-    { id: "task-1", kind: "app", role: "researcher", title: "Classify the request", origin: "sampleapp", state: "leased", owner: "agent-1", created_at: 1 },
-    { id: "task-8", kind: "app", role: "reviewer", title: "Check the answer", origin: "sampleapp", state: "ready", created_at: 2 },
-    { id: "task-9", kind: "app", role: "writer", title: "Write the summary", origin: "sampleapp", state: "ready", created_at: 3 },
+    { id: "task-1", kind: "app", role: "researcher", title: "Classify the request", origin: "eventlab", state: "leased", owner: "agent-1", created_at: 1 },
+    { id: "task-8", kind: "app", role: "reviewer", title: "Check the answer", origin: "eventlab", state: "ready", created_at: 2 },
+    { id: "task-9", kind: "app", role: "writer", title: "Write the summary", origin: "eventlab", state: "ready", created_at: 3 },
   ],
   approvals: [
     {
@@ -218,9 +218,9 @@ test("the plane office shows the building, goals, approvals and the shared log",
   await expect(page.locator(".office-legend li")).toHaveText([/orchestrator/, /researcher/, /operator/, /writer/, /reviewer/, /Lamp over the head/]);
   // Application turns: the leased turn first, then the waiting turns by role priority.
   await expect(page.locator(".office-turn")).toHaveText([
-    /P0 researcher.*sampleapp: Classify the request.*at the desk of A1/,
-    /P50 writer.*sampleapp: Write the summary.*waits for a free agent/,
-    /P100 reviewer.*sampleapp: Check the answer.*waits for a free agent/,
+    /P0 researcher.*eventlab: Classify the request.*at the desk of A1/,
+    /P50 writer.*eventlab: Write the summary.*waits for a free agent/,
+    /P100 reviewer.*eventlab: Check the answer.*waits for a free agent/,
   ]);
   await expect(page.getByRole("list", { name: "Office annunciator" }).locator(".annunciator-window.is-red")).toHaveCount(1);
   await expect(page.getByText("Orchestrator check: The files are older")).toBeVisible();
@@ -349,7 +349,7 @@ test("the task board holds at most nine task cards", async ({ page }, testInfo) 
       kind: "app",
       role: "researcher",
       title: `Task ${index + 1}`,
-      origin: "sampleapp",
+      origin: "eventlab",
       state: index < 2 ? "leased" : "ready",
       created_at: index + 1,
     })),
@@ -489,11 +489,11 @@ test("reduced motion stops the idle motion of the office", async ({ page }) => {
   expect(names).toEqual(["none", "none", "none"]);
 });
 
-test("the roles of a SampleApp office get their own colors", async ({ page }, testInfo) => {
+test("the roles of an Event Lab office get their own colors", async ({ page }, testInfo) => {
   await installApiFixtures(page);
-  // The roles of the plane sampleapp-demo-shared: two analysis agents and one
-  // action agent, as the SampleApp Head workers.
-  const sampleapp = {
+  // The roles of the plane eventlab-demo-shared: two analysis agents and one
+  // action agent, as the Event Lab Head workers.
+  const eventlab = {
     ...officeState,
     settings: { limits: { max_agents: 8, max_active_workers: 4 } },
     roles: [
@@ -522,7 +522,7 @@ test("the roles of a SampleApp office get their own colors", async ({ page }, te
     if (path === "/api/v1/planes/alpha") {
       return json({ name: "alpha", plane_name: "alpha", state: "running", desired_state_v2: { version: 2, plane_name: "alpha", plane_mode: "llm", office: { enabled: true } } });
     }
-    if (path === "/api/v1/planes/alpha/office") return json(sampleapp);
+    if (path === "/api/v1/planes/alpha/office") return json(eventlab);
     if (path === "/api/v1/planes/alpha/office/log") return json({ log: [] });
     if (path === "/api/v1/planes/alpha/office/events") {
       await new Promise((resolve) => setTimeout(resolve, 400));
@@ -540,9 +540,9 @@ test("the roles of a SampleApp office get their own colors", async ({ page }, te
   expect(tags[0]).not.toBe(tags[2]);
   expect(tags).not.toContain(other);
   if (reviewDir) {
-    await page.locator(".office-building").screenshot({ path: `${reviewDir}/office-sampleapp-roles-${testInfo.project.name}.png` });
-    await page.locator(".office-keyboard").screenshot({ path: `${reviewDir}/office-sampleapp-keys-${testInfo.project.name}.png` });
-    await page.locator(".office-legend").screenshot({ path: `${reviewDir}/office-sampleapp-legend-${testInfo.project.name}.png` });
+    await page.locator(".office-building").screenshot({ path: `${reviewDir}/office-eventlab-roles-${testInfo.project.name}.png` });
+    await page.locator(".office-keyboard").screenshot({ path: `${reviewDir}/office-eventlab-keys-${testInfo.project.name}.png` });
+    await page.locator(".office-legend").screenshot({ path: `${reviewDir}/office-eventlab-legend-${testInfo.project.name}.png` });
   }
 });
 

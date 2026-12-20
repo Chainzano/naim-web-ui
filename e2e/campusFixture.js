@@ -1,10 +1,10 @@
 // A campus at full scale for the operator UI tests: 12 districts, 2,081
 // planes, 32 plants of 40 servers. Each district runs on 3 plants (the next
-// district takes the next 3); DemoApp AI also has P-14. Plant P-14 is hot, so its
+// district takes the next 3); Market Assistant also has P-14. Plant P-14 is hot, so its
 // planes are slow. Plant P-21 has one offline server.
 const DISTRICTS = [
-  ["SampleApp", 247], ["DemoApp AI", 253], ["LX Polygraph", 160], ["Maglev", 186], ["CASI", 180], ["DemoExchange", 173],
-  ["RaccoonLine", 138], ["Sentinel", 122], ["tenant-acme", 167], ["tenant-nordbank", 189], ["tenant-medlab", 141], ["sandbox", 125],
+  ["Event Lab", 247], ["Market Assistant", 253], ["Load Monitor", 160], ["Model Tools", 186], ["App Support", 180], ["Demo Exchange", 173],
+  ["Network Demo", 138], ["Status Monitor", 122], ["tenant-acme", 167], ["tenant-zeta", 189], ["tenant-delta", 141], ["sandbox", 125],
 ];
 const PLANT_COUNT = 32;
 const PLANTS_PER_DISTRICT = 3;
@@ -32,7 +32,7 @@ export function buildCampus() {
   for (const [districtIndex, [district, count]] of DISTRICTS.entries()) {
     for (let number = 0; number < count; number += 1, index += 1) {
       const own = (districtIndex * PLANTS_PER_DISTRICT + Math.floor(next() * PLANTS_PER_DISTRICT)) % PLANT_COUNT;
-      const plant = district === "DemoApp AI" && number < 136 ? HOT_PLANT : plantName(own);
+      const plant = district === "Market Assistant" && number < 136 ? HOT_PLANT : plantName(own);
       const node = `${slug(plant)}-n${String(1 + Math.floor(next() * NODES_PER_PLANT)).padStart(2, "0")}`;
       const agents = 10 + Math.floor(next() * 150);
       const working = Math.floor(agents * (0.3 + next() * 0.5));
@@ -43,7 +43,7 @@ export function buildCampus() {
       if (plant === HOT_PLANT) {
         status = "slow";
         reasons.push(`hot_node:${node}`);
-      } else if (district === "tenant-nordbank" && number < 15) {
+      } else if (district === "tenant-zeta" && number < 15) {
         status = "alarm";
         reasons.push(number % 2 ? `instance_failed:infer-${number}` : `node_offline:${node}`);
       } else if (index % 19 === 0) {
