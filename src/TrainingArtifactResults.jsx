@@ -1,5 +1,6 @@
 import React from "react";
 import { ModelAcceptance } from "./ModelAcceptance.jsx";
+import { TrainingResultLimits } from "./TrainingExecutionSummary.jsx";
 import TrainingModelReport from "./TrainingModelReport.jsx";
 
 export function workflowOutputsWithResults(run) {
@@ -18,7 +19,8 @@ export function workflowOutputsWithResults(run) {
 export default function TrainingArtifactResults({ outputs }) {
   const artifacts = outputs.filter(({ value }) => value.sha256 && value.kind !== "report");
   const checks = outputs.filter(({ value }) => ["accepted", "experimental"].includes(value.status) && value.kind === "report");
-  const measurements = outputs.flatMap(output => Object.entries(output.value.evaluation || {}).filter(([, value]) => Number.isFinite(value)).map(([key, value]) => ({ ...output, key, measured:value,
+  const coverageMeasures = new Set(["max_tokens", "truncated_rows", "truncated_targets", "empty_targets"]);
+  const measurements = outputs.flatMap(output => Object.entries(output.value.evaluation || {}).filter(([key, value]) => Number.isFinite(value) && (output.value.kind !== "report" || !coverageMeasures.has(key))).map(([key, value]) => ({ ...output, key, measured:value,
     metric:output.operation?.metrics?.find(metric => metric.key === key),
   })));
   return <>
@@ -35,6 +37,8 @@ export default function TrainingArtifactResults({ outputs }) {
       <details><summary>Version details</summary><p className="wf-path">SHA-256: {value.sha256}</p>{value.path && <p className="wf-path">Location: {value.path}</p>}</details>
     </article>)}</section>}
     {checks.map(({ id, stage, value, label }) => <article className="list-card" key={id}><strong>{stage.label || stage.key} · {label}</strong><ModelAcceptance acceptance={value} /></article>)}
+    {outputs.filter(({ value }) => value.kind === "report").map(({ id, stage, value }) =>
+      <TrainingResultLimits key={id} report={value} showAcceptanceReasons={false} action={stage.label || stage.key} />)}
     {measurements.length > 0 && <div className="training-table-wrap"><table><caption>Measured executor results</caption><thead><tr><th>Action</th><th>Report</th><th>Split</th><th>Measure</th><th>Value</th><th>Node</th></tr></thead><tbody>{measurements.map(({ id, stage, value, label, key, measured, metric }) => <tr key={`${id}:${key}`}>
       <th scope="row">{stage.label || stage.key}</th><td>{label}</td><td>{value.split || "—"}</td><td>{metric?.label || key.replaceAll("_", " ")}</td><td>{measured.toLocaleString(undefined, { maximumSignificantDigits:6 })}{metric?.unit ? ` ${metric.unit}` : ""}</td><td>{stage.job?.node_name || stage.controller_check?.node_name || value.node_name || "—"}</td>
     </tr>)}</tbody></table></div>}
