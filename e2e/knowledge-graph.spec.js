@@ -167,6 +167,7 @@ test("observed retrieval supports pause, request selection, replay, and trace ga
 }) => {
   await fixtures(page);
   const time = Date.now();
+  await page.clock.install({ time });
   const observed = [
     { type: "retrieval.started" },
     { type: "node.read", block_id: "n0" },
@@ -209,8 +210,13 @@ test("observed retrieval supports pause, request selection, replay, and trace ga
   await activity
     .getByLabel("Request", { exact: true })
     .selectOption("model-request-test");
+  // Hold the frame after all five events and before the first pulse expires.
+  await page.clock.pauseAt(new Date(time + 60_000));
   await activity.getByRole("button", { name: "Replay request" }).click();
-  await expect(activity).toContainText("Replay");
+  await page.clock.runFor(180);
+  await expect(activity.locator(".knowledge-graph-activity-state")).toHaveText(
+    "Replay",
+  );
   if (await page.locator(".knowledge-graph-canvas canvas").count()) {
     await expect
       .poll(async () =>
@@ -229,6 +235,7 @@ test("observed retrieval supports pause, request selection, replay, and trace ga
     await expect(activity.locator("li")).toHaveCount(5);
   }
   await activity.getByRole("button", { name: "Stop replay" }).click();
+  await page.clock.resume();
   await activity.getByRole("button", { name: "Resume activity" }).click();
   await expect(activity.locator(".knowledge-graph-activity-state")).toHaveText(
     "Live",
