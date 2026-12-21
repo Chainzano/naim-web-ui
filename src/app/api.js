@@ -165,24 +165,29 @@ export async function consumeEventStream(response, onFrame) {
   }
   const decoder = new TextDecoder();
   let buffer = "";
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) {
-      break;
-    }
-    buffer += decoder.decode(value, { stream: true });
-    let boundary = buffer.indexOf("\n\n");
-    while (boundary !== -1) {
-      const frame = buffer.slice(0, boundary);
-      buffer = buffer.slice(boundary + 2);
-      if (frame.trim()) {
-        onFrame(parseEventStreamChunk(frame));
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
       }
-      boundary = buffer.indexOf("\n\n");
+      buffer += decoder.decode(value, { stream: true });
+      let boundary = buffer.indexOf("\n\n");
+      while (boundary !== -1) {
+        const frame = buffer.slice(0, boundary);
+        buffer = buffer.slice(boundary + 2);
+        if (frame.trim() && onFrame(parseEventStreamChunk(frame)) === false) {
+          return;
+        }
+        boundary = buffer.indexOf("\n\n");
+      }
     }
-  }
-  buffer += decoder.decode();
-  if (buffer.trim()) {
-    onFrame(parseEventStreamChunk(buffer));
+    buffer += decoder.decode();
+    if (buffer.trim()) {
+      onFrame(parseEventStreamChunk(buffer));
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
   }
 }

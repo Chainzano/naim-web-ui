@@ -13,7 +13,8 @@ import { buildSkillsFactoryGroupTree, collectSkillsFactoryTreePaths, formatSkill
 import { hostObservationItemsFromPayload, mergeTelemetryIntoObservationPayload } from "../telemetryHostObservations.js";
 import { applyTelemetrySnapshotMetadata, createTelemetryStore, enrichTelemetryFrames, reduceTelemetryStore, selectTelemetryFrames, updateTelemetryBrowserLatency } from "../telemetryStore.js";
 import { buildTelemetryBrowserLatency, latestTelemetryFramesByNode, maxTelemetryReceiveDelayMs, parseTelemetryEventPayload, telemetryFramesFromSnapshot } from "../telemetryStreamClient.js";
-import { consumeEventStream, delay, fetchJson, hostdHostsPath, interactionPath, knowledgeVaultPath, modelLibraryJobsPath, modelLibraryPath, onUnauthorized, planeKnowledgeVaultPath, planePath, queryPath, reportUnauthorized, skillsFactoryPath, skillsPath, trainingPath, userStoragePath } from "./api.js";
+import { delay, fetchJson, hostdHostsPath, interactionPath, knowledgeVaultPath, modelLibraryJobsPath, modelLibraryPath, onUnauthorized, planeKnowledgeVaultPath, planePath, queryPath, reportUnauthorized, skillsFactoryPath, skillsPath, trainingPath, userStoragePath } from "./api.js";
+import { consumeChatStream } from "./chatStream.js";
 import { AUTO_REFRESH_MS, EMPTY_PLANE_DIALOG, EVENT_LIMIT, FLEET_REFRESH_MS, MODEL_LIBRARY_ACTIVE_POLL_MS, MODEL_LIBRARY_BACKGROUND_POLL_MS, MODEL_LIBRARY_JOB_PAGE_SIZE, MODEL_LIBRARY_PAGE_SIZE, REFRESH_DEBOUNCE_MS, REFRESH_EVENT_NAMES } from "./constants.js";
 import { parseLineSeparatedValues, renderLineSeparatedValues } from "./format.js";
 import { isActiveModelDeletion, isModelLibraryBaseGguf, isModelLibraryVllmModelDirectory, modelLibraryQuantizationOptionsForItem } from "./modelLibraryView.js";
@@ -284,7 +285,8 @@ export function useOperatorState() {
   const globalHostObservationsRef = useRef(null);
   const globalTelemetryStoreRef = useRef(createTelemetryStore());
   const planeTelemetryStoreRef = useRef(createTelemetryStore());
-  const chatAbortRef = useRef(null);
+  const activeChatRef = useRef(null);
+  const chatSequenceRef = useRef(0);
   const interactionSplitRef = useRef(null);
   const chatTranscriptRef = useRef(null);
   const chatTranscriptEndRef = useRef(null);
@@ -1643,10 +1645,23 @@ export function useOperatorState() {
     }
   }
   function stopChatStream() {
-    if (chatAbortRef.current) {
-      chatAbortRef.current.abort();
-      chatAbortRef.current = null;
+    const active = activeChatRef.current;
+    if (!active) {
+      return;
     }
+    activeChatRef.current = null;
+    active.controller.abort();
+    setChatMessages((current) =>
+      current.map((item) =>
+        item.id === active.assistantId
+          ? {
+              ...item,
+              error: "Stream stopped by operator.",
+              session: { ...item.session, status: "stopped" },
+            }
+          : item,
+      ),
+    );
     setChatBusy(false);
   }
   function handleChatInputKeyDown(event) {
@@ -1659,16 +1674,17 @@ export function useOperatorState() {
     }
   }
   async function sendChatPrompt() {
-    if (!selectedPlane || !chatInput.trim() || chatBusy) {
+    if (!selectedPlane || !chatInput.trim() || activeChatRef.current) {
       return;
     }
     const prompt = chatInput.trim();
+    const sequence = ++chatSequenceRef.current;
     const userMessage = {
-      id: `user-${Date.now()}`,
+      id: `user-${sequence}`,
       role: "user",
       content: prompt,
     };
-    const assistantId = `assistant-${Date.now() + 1}`;
+    const assistantId = `assistant-${sequence}`;
     const nextMessages = [...chatMessages, userMessage];
     setChatMessages([
       ...nextMessages,
@@ -1688,7 +1704,8 @@ export function useOperatorState() {
     setChatBusy(true);
 
     const controller = new AbortController();
-    chatAbortRef.current = controller;
+    const active = { controller, assistantId };
+    activeChatRef.current = active;
     const startedAt = performance.now();
     try {
       const response = await fetch(interactionPath(selectedPlane, "chat/completions/stream"), {
@@ -1715,14 +1732,10 @@ export function useOperatorState() {
         );
       }
 
-      await consumeEventStream(response, ({ event, data }) => {
-        if (data === "[DONE]") {
+      await consumeChatStream(response, (event, payload) => {
+        if (activeChatRef.current !== active) {
           return;
         }
-        if (!data) {
-          return;
-        }
-        const payload = JSON.parse(data);
         if (event === "session_started") {
           setChatMessages((current) =>
             current.map((item) =>
@@ -1778,11 +1791,16 @@ export function useOperatorState() {
           );
           return;
         }
-        if (event === "delta") {
+        if (event === "delta" || event === "response.reset") {
           setChatMessages((current) =>
             current.map((item) =>
               item.id === assistantId
-                ? { ...item, content: `${item.content}${payload.delta || ""}` }
+                ? {
+                    ...item,
+                    content: event === "response.reset"
+                      ? payload.text
+                      : `${item.content}${payload.delta || ""}`,
+                  }
                 : item,
             ),
           );
@@ -1808,7 +1826,7 @@ export function useOperatorState() {
           );
           return;
         }
-        if (event === "session_complete" || event === "complete") {
+        if (event === "complete" || event === "response.completed") {
           const session = payload.session || payload;
           const latencyMs =
             payload.latency_ms ??
@@ -1823,6 +1841,9 @@ export function useOperatorState() {
               item.id === assistantId
                 ? {
                     ...item,
+                    content: event === "response.completed"
+                      ? payload.text
+                      : item.content || (typeof payload.message?.content === "string" ? payload.message.content : ""),
                     browsing: payload.browsing || session.browsing || item.browsing || null,
                     enrichment: buildChatEnrichmentMeta(payload, session, item.enrichment),
                     metrics: {
@@ -1833,10 +1854,7 @@ export function useOperatorState() {
                     },
                     session: {
                       ...(item.session || {}),
-                      status:
-                        payload.completion_status ||
-                        session.status ||
-                        "completed",
+                      status: payload.completion_status,
                       stopReason:
                         payload.stop_reason ||
                         session.stop_reason ||
@@ -1882,28 +1900,22 @@ export function useOperatorState() {
         }
       });
     } catch (error) {
-      if (controller.signal.aborted) {
-        setChatMessages((current) =>
-          current.map((item) =>
-            item.id === assistantId
-              ? { ...item, error: "Stream stopped by operator." }
-              : item,
-          ),
-        );
-      } else {
+      if (activeChatRef.current === active) {
         const message = error.message || String(error);
         setChatError(message);
         setChatMessages((current) =>
           current.map((item) =>
-            item.id === assistantId ? { ...item, error: message } : item,
+            item.id === assistantId
+              ? { ...item, error: message, session: { ...item.session, status: "failed" } }
+              : item,
           ),
         );
       }
     } finally {
-      if (chatAbortRef.current === controller) {
-        chatAbortRef.current = null;
+      if (activeChatRef.current === active) {
+        activeChatRef.current = null;
+        setChatBusy(false);
       }
-      setChatBusy(false);
     }
   }
   useEffect(() => {
@@ -2323,10 +2335,9 @@ export function useOperatorState() {
       graph: { nodes: [], edges: [], warnings: [] },
       error: "",
     }));
-    if (chatAbortRef.current) {
-      chatAbortRef.current.abort();
-      chatAbortRef.current = null;
-    }
+    const active = activeChatRef.current;
+    activeChatRef.current = null;
+    active?.controller.abort();
     setChatBusy(false);
   }, [selectedPlane]);
   useEffect(() => {
