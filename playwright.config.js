@@ -14,7 +14,9 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   webServer: {
-    command: "npm run build && npm run preview -- --host 127.0.0.1 --port 4174",
+    command: process.env.NAIM_WEB_UI_USE_PREBUILT === "1"
+      ? "npm run preview -- --host 127.0.0.1 --port 4174"
+      : "npm run build && npm run preview -- --host 127.0.0.1 --port 4174",
     url: "http://127.0.0.1:4174",
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

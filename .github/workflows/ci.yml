@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: Unit tests and pinned contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Verify the contract against the pinned core commit
+        shell: bash
+        run: |
+          core_sha="$(node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            const { commit } = JSON.parse(readFileSync("library.lock.json", "utf8"));
+            if (typeof commit !== "string" || !/^[0-9a-f]{40}$/.test(commit)) {
+              throw new Error("library.lock.json must specify a full Git commit");
+            }
+            console.log(commit);
+          ')"
+          curl --fail --silent --show-error --retry 3 \
+            "https://raw.githubusercontent.com/Chainzano/naim-core/${core_sha}/contracts/naim-contracts.json" \
+            --output "${RUNNER_TEMP}/naim-contracts.json"
+          cmp contracts/naim-contracts.json "${RUNNER_TEMP}/naim-contracts.json"
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm test
+
+  image:
+    name: Production build and image smoke tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build the Web UI image
+        run: docker build --tag naim-web-ui:ci .
+      - name: Test static delivery and Compose
+        run: |
+          python3 tests/web_ui_static_delivery_tests.py --image naim-web-ui:ci
+          python3 tests/web_ui_deployment_tests.py --web-ui-image naim-web-ui:ci
+      - name: Extract the production bundle for Playwright
+        shell: bash
+        run: |
+          container="$(docker create naim-web-ui:ci)"
+          trap 'docker rm "${container}" >/dev/null' EXIT
+          mkdir dist
+          docker cp "${container}:/srv/." dist
+          test -s dist/index.html
+          test -s dist/naim-routes.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: web-ui-dist
+          path: dist/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  browser:
+    name: Playwright shard ${{ matrix.shard }}/3
+    needs: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: web-ui-dist
+          path: dist/
+      - name: Test the production bundle
+        env:
+          NAIM_WEB_UI_USE_PREBUILT: '1'
+          PLAYWRIGHT_WORKERS: '2'
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/3
