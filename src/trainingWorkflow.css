@@ -225,3 +225,16 @@
 .wf-storage-settings { display: grid; gap: 12px; margin-top: 16px; }
 .wf-storage-plan { margin-top: 24px; }
 .wf-storage-plan li { margin-block: 8px; overflow-wrap: anywhere; }
+
+.wf-execution-summary {
+  margin-block: 12px;
+  padding: 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
+.wf-execution-summary h5 { margin: 0 0 8px; }
+.wf-execution-summary p { margin: 6px 0 0; }
+.wf-execution-summary dl { display: grid; gap: 6px; margin: 0; }
+.wf-execution-summary dl > div { display: flex; justify-content: space-between; gap: 8px; }
+.wf-execution-summary dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }

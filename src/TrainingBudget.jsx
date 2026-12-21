@@ -33,7 +33,7 @@ function BudgetRecords({ budget, fetchJson, path }) {
   </details>;
 }
 
-export function TrainingBudgetSelector({ fetchJson, path, value = "", onChange, disabled, Help, owner = "", onBusy }) {
+export function TrainingBudgetSelector({ fetchJson, path, value = "", onChange, disabled, Help, owner = "", onBusy, onSelected }) {
   const id = useId();
   const [budgets, setBudgets] = useState([]);
   const [error, setError] = useState("");
@@ -53,6 +53,7 @@ export function TrainingBudgetSelector({ fetchJson, path, value = "", onChange, 
     return () => { active = false; };
   }, [fetchJson, path, reload]);
   const selected = budgets.find(budget => budget.id === value);
+  useEffect(() => { onSelected?.(selected ?? null); }, [onSelected, selected]);
   async function create() {
     setError("");
     if (!name.trim()) { setError("Enter a shared budget name."); nameInput.current?.focus(); return; }

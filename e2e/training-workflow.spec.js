@@ -233,7 +233,12 @@ test("operator can connect several artifacts to one declared input and remove on
   await page.getByRole("button",{name:"New run",exact:true}).click();
   await page.getByLabel("Open a saved draft",{exact:true}).selectOption("multiple-inputs");
   await page.getByRole("button",{name:"Graph",exact:true}).click();
-  await page.locator('.react-flow__node[data-id="combine"]').click();
+  const canvas = page.locator(".wf-canvas");
+  for (const id of ["first", "second"]) {
+    await expect(canvas.locator(`.react-flow__node[data-id="${id}"] .react-flow__handle.source`)).toBeVisible();
+  }
+  await expect(canvas.locator('.react-flow__node[data-id="combine"] .react-flow__handle.target')).toBeVisible();
+  await canvas.locator('.react-flow__node[data-id="combine"]').click();
   const choices=page.getByRole("group",{name:"Source datasets connections",exact:true});
   await choices.getByRole("checkbox",{name:"First source Checked records"}).check();
   await choices.getByRole("checkbox",{name:"Second source Checked records"}).check();
@@ -1917,4 +1922,114 @@ test("training storage previews local cleanup and keeps retention reasons visibl
   const accessibility = await page.evaluate(async () => window.axe.run(document.querySelector(".wf-storage-summary"), {runOnly:{type:"tag",values:["wcag2a","wcag2aa","wcag21aa"]}}));
   expect(accessibility.violations).toEqual([]);
   expect(state.errors).toEqual([]);
+});
+
+function executionSummaryBlocks() {
+  const operation = {type:"runtime.fixture.train", category:"train", label:"Train a text model",
+    description:"Train the text model and save its checkpoint.",
+    inputs:[{key:"parameters", type:"parameters", required:false}],
+    outputs:[{key:"checkpoint", type:"checkpoint"}],
+    fields:[{key:"max_minutes",type:"number",label:"Time limit · minutes",default:10,help:"Maximum action time."},
+      {key:"parameters",type:"schema",label:"Operation settings",default:{},schema:{type:"object",properties:{
+        learning_rate:{type:"number",title:"Learning rate",default:.00003},
+        max_steps:{type:"integer",title:"Optimizer step limit",default:100},
+        max_tokens:{type:"integer",title:"Token limit per record",default:256},
+      }}}]};
+  const search = {type:"runtime.fixture.ask",label:"Suggest trial values",description:"Suggest values in the declared ranges.",
+    inputs:[],outputs:[{key:"parameters",type:"parameters",label:"Parameter values"}],fields:[]};
+  const settings = {max_minutes:10,gpu_ids:["0","1"],parameters:{learning_rate:.00003,max_steps:100,max_tokens:256}};
+  const graph = {nodes:[
+    {id:"train",type:operation.type,settings,position:{x:330,y:0}},
+    {id:"search",type:search.type,settings:{parameters:{space:{learning_rate:{type:"float",low:.00001,high:.0001}}}},position:{x:0,y:0}},
+  ],edges:[]};
+  const edge = {id:"search-train",source:"search",sourceHandle:"parameters",target:"train",targetHandle:"parameters"};
+  return {operation,search,graph,edge};
+}
+
+test("training execution summary shows manual and pending search settings", async ({page},testInfo) => {
+  const {operation,search,graph} = executionSummaryBlocks();
+  graph.nodes.find(node => node.id === "search").settings.parameters.space.max_tokens = {type:"categorical",choices:[128,256]};
+  const state = await fixture(page,"training_operator",[operation,search]);
+  state.budgets.push({id:"shared",name:"Shared experiment",remaining_hours:.05,limit_hours:.5,used_hours:.45,reserved_hours:0});
+  state.drafts.push({id:"training-summary",revision:1,output_name:"Text training settings",gpu_budget_hours:.1,graph});
+  await page.goto("/training");
+  await page.getByRole("button",{name:"New run",exact:true}).click();
+  await page.getByLabel("Open a saved draft",{exact:true}).selectOption("training-summary");
+  await page.getByLabel("Experiment budget",{exact:true}).selectOption("shared");
+  const source = page.getByRole("region",{name:"Parameter source",exact:true});
+  const time = page.getByRole("region",{name:"Action time",exact:true});
+  const rate = page.getByRole("spinbutton",{name:"Learning rate",exact:true});
+  await expect(source).toContainText("Manual values");
+  await expect(rate).toBeEnabled();
+  await expect(time.locator("dd")).toHaveText(["600 s","180 s","90 s","90 s"]);
+  await expect(time).toContainText("The action must wait until the shared GPU budget");
+  await expect(page.getByRole("region",{name:"Input limits",exact:true})).toContainText("Text can be truncated");
+  await source.scrollIntoViewIfNeeded();
+  await screenshot(page,testInfo,"training-summary-manual",{fullPage:false});
+
+  const connection = page.getByRole("combobox",{name:/^parameters/});
+  await connection.selectOption("search::parameters");
+  await expect(source.getByText("Waiting for search",{exact:false})).toHaveCount(2);
+  await expect(source).toContainText("0.00001 to 0.0001");
+  await expect(source).toContainText("128, 256");
+  await expect(rate).toBeDisabled();
+  await source.scrollIntoViewIfNeeded();
+  await screenshot(page,testInfo,"training-summary-search-pending",{fullPage:false});
+  await rate.scrollIntoViewIfNeeded();
+  await screenshot(page,testInfo,"training-summary-search-locked-fields",{fullPage:false});
+  await page.getByRole("spinbutton",{name:"Optimizer step limit",exact:true}).fill("45");
+  await page.getByRole("button",{name:"Save draft",exact:true}).click();
+  await expect.poll(()=>state.drafts[0].graph.nodes[0].settings.parameters).toEqual({learning_rate:.00003,max_steps:45,max_tokens:256});
+  await connection.selectOption("");
+  await expect(rate).toBeEnabled();
+  expect(state.errors).toEqual([]);
+});
+
+test("training execution summary shows resolved parameters, limits, and stop reason", async ({page},testInfo) => {
+  const {operation,search,graph,edge} = executionSummaryBlocks();
+  graph.edges.push(edge);
+  const state = await fixture(page,"training_operator",[operation,search]);
+  const result = {outputs:{ model:{kind:"model",stop_reason:"time_limit"}, report:{
+    kind:"report", coverage:{source_rows:250,evaluated_rows:100,overlap_rows:4,sampled:true},
+    evaluation:{truncated_rows:20,truncated_targets:5,empty_targets:2,max_tokens:256},
+    status:"experimental",reasons:["The check requires complete held-out coverage."],
+  }}};
+  const searched = {kind:"parameters",parameters:{learning_rate:.00007}};
+  state.runs.push({id:"training-summary-run",output_name:"Bounded text experiment",status:"completed",total_stages:2,
+    completed_stages:2,budget:{limit_hours:.1,remaining_hours:0},graph,
+    stages:[
+      {key:"search",label:search.label,status:"completed",result:{outputs:{parameters:searched}}},
+      {key:"train",label:operation.label,status:"completed",result,job:{training_config:{
+        executor_parameters:{...graph.nodes[0].settings.parameters,learning_rate:.00007},workflow_deadline_seconds:180,max_runtime_seconds:180,executor_manifest:{operations:[]},
+      }}},
+    ]});
+  await page.goto("/training?run=training-summary-run");
+  await page.getByRole("button",{name:"Steps",exact:true}).click();
+  await page.getByRole("button",{name:/Train a text model/}).click();
+  const source = page.getByRole("region",{name:"Parameter source",exact:true});
+  await expect(source).toContainText("0.00007");
+  await expect(page.getByRole("spinbutton",{name:"Learning rate",exact:true})).toHaveValue("0.00007");
+  await expect(page.getByRole("region",{name:"Action time",exact:true}).locator("dd")).toHaveText(["600 s","180 s","90 s","90 s"]);
+  await source.scrollIntoViewIfNeeded();
+  await screenshot(page,testInfo,"training-summary-search-resolved",{fullPage:false});
+  const final = page.getByRole("region",{name:"Experiment results",exact:true});
+  await expect(final).toContainText("Stop reason: time limit");
+  await expect(final).toContainText("Evaluated 100 of 250 source rows");
+  await expect(final).toContainText("Rows with truncated targets: 5");
+  await final.getByText("Acceptance details", {exact:true}).click();
+  await expect(final.getByText("The check requires complete held-out coverage.", {exact:true})).toBeVisible();
+  await final.getByRole("region",{name:"Result coverage and limits",exact:true})
+    .evaluate(element => element.scrollIntoView({block:"center"}));
+  await screenshot(page,testInfo,"training-summary-results",{fullPage:false});
+  expect(state.errors).toEqual([]);
+});
+
+test("training execution summary shows checkpoint parameter source", async ({page},testInfo) => {
+  const {panel,checkpoint} = await nativeRecoveryFixture(page);
+  await panel.getByLabel("Start this attempt from",{exact:true}).selectOption(`full_state:${checkpoint}`);
+  const summary = page.getByRole("region",{name:"Parameter source",exact:true});
+  await expect(summary).toContainText("Recovery checkpoint supplies");
+  await expect(panel.getByRole("spinbutton",{name:/Learning rate/})).toBeDisabled();
+  await summary.scrollIntoViewIfNeeded();
+  await screenshot(page,testInfo,"training-summary-checkpoint",{fullPage:false});
 });
