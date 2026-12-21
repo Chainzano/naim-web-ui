@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -75,17 +75,24 @@ jobs:
           path: dist/
           if-no-files-found: error
           overwrite: true
-          retention-days: 7
+          retention-days: 2
 
   browser:
-    name: Playwright shard ${{ matrix.shard }}/3
+    name: Playwright / ${{ matrix.project }}
     needs: image
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        include:
+          - { project: desktop-chromium, browser: chromium }
+          - { project: desktop-firefox, browser: firefox }
+          - { project: desktop-webkit, browser: webkit }
+          - { project: tablet-chromium, browser: chromium }
+          - { project: tablet-webkit, browser: webkit }
+          - { project: phone-chromium, browser: chromium }
+          - { project: phone-webkit, browser: webkit }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -95,7 +102,7 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: web-ui-dist
@@ -104,4 +111,4 @@ jobs:
         env:
           NAIM_WEB_UI_USE_PREBUILT: '1'
           PLAYWRIGHT_WORKERS: '2'
-        run: npm run test:e2e -- --shard=${{ matrix.shard }}/3
+        run: npm run test:e2e -- --project=${{ matrix.project }}
