@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { ANY, ApiRequests } from "./apiRequests.js";
 import { ApiRoutes } from "./apiRoutes.js";
@@ -13,6 +14,22 @@ const table = new ApiRoutes(naimContracts.routes, {
   "/api/v1/knowledge-vault/{path*}": vaultParts,
   "/api/v1/planes/{id}/knowledge-vault/{path*}": [...planeVaultParts, "status"],
 });
+
+// These controller routes perform a browser authentication ceremony. They
+// have no standalone CLI operation.
+const browserAuthRoutes = {
+  "GET /api/v1/auth/invite/{token}": "sign-in.invite",
+  "POST /api/v1/auth/bootstrap/begin": "sign-in.bootstrap.begin",
+  "POST /api/v1/auth/bootstrap/finish": "sign-in.bootstrap.finish",
+  "POST /api/v1/auth/login/begin": "sign-in.login.begin",
+  "POST /api/v1/auth/login/finish": "sign-in.login.finish",
+  "POST /api/v1/auth/login-links/redeem": "sign-in.login-link",
+  "POST /api/v1/auth/register/begin": "sign-in.register.begin",
+  "POST /api/v1/auth/register/finish": "sign-in.register.finish",
+};
+
+const webRequests = known.flatMap(({ methods, path, file }) =>
+  methods.map((method) => ({ method, path, file, route: table.find(method, path) })));
 
 function requestsOf(text) {
   return new ApiRequests({ "/src/a.jsx": text }, modules, parse).list();
@@ -38,8 +55,45 @@ describe("the routes that the UI calls", () => {
     expect(requests.unreadable()).toEqual([]);
   });
 
-  it("finds each path and method in the route table", () => {
-    expect(known.filter(({ methods, path }) => !table.has(methods, path))).toEqual([]);
+  it("finds each Web method and path in the Core route table and operation registry", () => {
+    expect(webRequests.flatMap(({ method, path, file, route }) => {
+      if (!route) return [`${method} ${path} in ${file}: no Core route`];
+      const ceremony = browserAuthRoutes[`${route.method} ${route.path}`];
+      if (ceremony && route.exempt === ceremony && !route.operations?.length) return [];
+      if (!route.exempt && route.operations?.length) return [];
+      return [`${method} ${path} in ${file}: no operation or listed browser ceremony`];
+    })).toEqual([]);
+  });
+
+  it("keeps the Web authentication exceptions explicit", () => {
+    const exemptions = Object.fromEntries(webRequests
+      .filter(({ route }) => route?.exempt)
+      .map(({ route }) => [`${route.method} ${route.path}`, route.exempt]));
+    expect(exemptions).toEqual(browserAuthRoutes);
+  });
+
+  it("maps the bare office request and its subpaths to the correct commands", () => {
+    const path = `/api/v1/planes/${ANY}/office`;
+    expect(webRequests.some((request) => request.method === "GET" && request.path === path)).toBe(true);
+    expect(table.find("GET", path)?.operations).toEqual(["office.forward"]);
+    expect(table.find("GET", `${path}/stream`)?.operations).toEqual(["office.stream"]);
+    expect(table.find("POST", `${path}/stream`)?.operations).toEqual(["office.forward"]);
+  });
+
+  // A standalone Web checkout has the Core contract. A paired build can also
+  // supply the CLI executable to verify the commands that it ships.
+  it.skipIf(!process.env.NAIM_CLI_COMMAND)("finds every Web operation in the CLI catalog", () => {
+    const output = execFileSync(process.env.NAIM_CLI_COMMAND, ["op", "list", "--output", "json"], {
+      encoding: "utf8", timeout: 5000, maxBuffer: 8 * 1024 * 1024,
+    });
+    const commands = new Map(JSON.parse(output).map((command) => [command.name, command]));
+    const routes = new Set(webRequests.map(({ route }) => route).filter(Boolean));
+    const missing = [...routes].flatMap(({ method, path, operations = [] }) =>
+      operations.filter((name) => {
+        const command = commands.get(name);
+        return command?.method !== method || command?.path !== path;
+      }).map((name) => `${name}: ${method} ${path}`));
+    expect(missing).toEqual([]);
   });
 
   it("shows an MCP address that the controller serves", () => {
