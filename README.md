@@ -1,6 +1,6 @@
 ![Chainzano — NAIM Web UI](docs/brand/cover.png)
 
-[Wiki](https://github.com/Chainzano/naim-web-ui/wiki) · [NAIM Core](https://github.com/Chainzano/naim-node) · [NAIM CLI](https://github.com/Chainzano/naim-cli) · [Chainzano](https://chainzano.com/products/naim) · [LGPL v3](LICENSE)
+[Wiki](https://github.com/Chainzano/naim-web-ui/wiki) · [NAIM Core](https://github.com/Chainzano/naim-core) · [NAIM CLI](https://github.com/Chainzano/naim-cli) · [Chainzano](https://chainzano.com/products/naim) · [LGPL v3](LICENSE)
 
 # NAIM Web UI
 
@@ -35,7 +35,7 @@ Open `http://localhost:18081`. The default controller address is `http://host.do
 
 ## Controller contract
 
-`contracts/naim-contracts.json` contains the routes, plane schema, templates, and training catalogue from the `naim-node` commit in `library.lock.json`. To update the contract, copy the file from the new commit and update the pin in the same change.
+`contracts/naim-contracts.json` contains the routes, plane schema, templates, and training catalogue from the `naim-core` commit in `library.lock.json`. To update the contract, copy the file from the new commit and update the pin in the same change.
 
 The tests in `src/contract` check that the contract contains each controller route the Web UI calls. The build writes the route list to `dist/naim-routes.json`. The container serves it at `/naim-routes.json`.
 
