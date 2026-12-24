@@ -81,6 +81,8 @@ const officeState = {
         "| 09:00 | 2 °C | no |",
         "| 15:00 | 4 °C | yes |",
         "",
+        "![Weather map](https://images.example.test/forecast.png)",
+        "",
         "- Wind: 3 m/s",
         "- Source: `weather-module`",
       ].join("\n"),
@@ -274,11 +276,20 @@ test("the plane office shows the building, goals, approvals and the shared log",
   await expect(answer.locator("strong", { hasText: "Light rain" })).toBeVisible();
   await expect(answer.getByRole("columnheader", { name: "Temperature" })).toBeVisible();
   await expect(answer.getByRole("row")).toHaveCount(3);
+  await expect(answer).toContainText("Weather map");
+  await expect(answer.locator("img")).toHaveCount(0);
   await expect(answer.getByRole("listitem")).toHaveCount(2);
   await expect(answer).not.toContainText("**");
   await expect(answer).not.toContainText("|---");
   if (reviewDir) {
     await page.screenshot({ path: `${reviewDir}/office-goal-dialog-${testInfo.project.name}.png` });
+    if (testInfo.project.name === "desktop-chromium") {
+      const original = page.viewportSize();
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await expect(answer).toBeVisible();
+      await page.screenshot({ path: reviewDir + "/office-goal-dialog-wide.png" });
+      await page.setViewportSize(original);
+    }
   }
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
