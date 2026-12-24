@@ -105,6 +105,23 @@ class StaticDelivery(WebUi):
         self.assertEqual(status, 304)
         self.assertEqual(headers.get("Cache-Control"), "no-cache")
 
+    def test_browser_policy_applies_to_the_ui_only(self):
+        for path in ["/", "/models/training", "/assets/current.js"]:
+            with self.subTest(path=path):
+                status, headers, _ = self.request(path)
+                self.assertEqual(status, 200)
+                self.assertEqual(headers.get("X-Content-Type-Options"), "nosniff")
+                self.assertEqual(headers.get("X-Frame-Options"), "DENY")
+                self.assertEqual(headers.get("Referrer-Policy"), "no-referrer")
+                policy = {part.strip() for part in headers["Content-Security-Policy"].split(";")}
+                for rule in ["default-src 'self'", "frame-ancestors 'none'",
+                             "object-src 'none'", "img-src 'self' data:"]:
+                    self.assertIn(rule, policy)
+        for path in ["/api/echo", "/api/v1/events/stream", "/mcp"]:
+            with self.subTest(path=path):
+                _, headers, _ = self.request(path)
+                self.assertNotIn("Content-Security-Policy", headers)
+
     def test_current_script_has_script_content(self):
         status, headers, body = self.request("/assets/current.js")
         self.assertEqual(status, 200)

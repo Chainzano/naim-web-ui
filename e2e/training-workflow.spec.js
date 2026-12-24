@@ -1918,7 +1918,7 @@ test("training storage previews local cleanup and keeps retention reasons visibl
   await expect.poll(()=>saves).toBe(1);
   expect(nodes[0].policy.reserve_gib).toBe(48);
   await screenshot(page,testInfo,"training-storage-policy");
-  await page.addScriptTag({content:axe.source});
+  await page.evaluate(axe.source);
   const accessibility = await page.evaluate(async () => window.axe.run(document.querySelector(".wf-storage-summary"), {runOnly:{type:"tag",values:["wcag2a","wcag2aa","wcag21aa"]}}));
   expect(accessibility.violations).toEqual([]);
   expect(state.errors).toEqual([]);

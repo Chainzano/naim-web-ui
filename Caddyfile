@@ -31,6 +31,15 @@
       header_up X-Forwarded-For {client_ip}
     }
 
+    # Apply these headers only to the UI. The controller owns its responses.
+    # Training forms use AJV to compile schemas in the browser.
+    header {
+      Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; worker-src 'self'; object-src 'none'; base-uri 'self'; frame-src 'none'; frame-ancestors 'none'; form-action 'self'"
+      X-Content-Type-Options nosniff
+      X-Frame-Options DENY
+      Referrer-Policy no-referrer
+    }
+
     @assets path /assets/*
     handle @assets {
       file_server

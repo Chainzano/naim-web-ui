@@ -487,7 +487,7 @@ test("a refused work order shows the reason of the controller", async ({ page },
 });
 
 async function seriousViolations(page) {
-  await page.addScriptTag({ content: axe.source });
+  await page.evaluate(axe.source);
   return page.evaluate(async () => {
     const result = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] } });
     return result.violations

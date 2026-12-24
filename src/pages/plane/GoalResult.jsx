@@ -6,6 +6,8 @@ import { parseGoalResult, resultFields } from "../../office.js";
 // The answer of a goal is Markdown from the model. Raw HTML in it is not
 // rendered, and links open in a new tab.
 const COMPONENTS = {
+  // Model output must not initiate a request, even to a local URL.
+  img: ({ alt }) => alt || null,
   a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer noopener" />,
   table: ({ node: _node, ...props }) => (
     <div className="office-result-table">
