@@ -51,7 +51,7 @@ test("training group placement covers all devices and preserves the coordinator 
   state.drafts.push({
     id: "group-placement", revision: 1, output_name: "Training placement", gpu_budget_hours: 1,
     graph: {
-      nodes: [{ id: "train", type: "train", label: "Train grouped model", position: { x: 0, y: 0 },
+      nodes: [{ id: "train", type: "train", label: "Train grouped model", // CLI drafts can omit the position.
         settings: { node_name: "gx10", gpu_ids: ["0"], method: "sft_lora", max_minutes: 30,
           lora_peer_node: "ms-395-0", lora_peer_gpu: "/dev/dri/renderD128" } }],
       edges: [],

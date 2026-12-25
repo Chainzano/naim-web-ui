@@ -274,7 +274,14 @@ export default function TrainingWorkflow({ canManage = true, canControl = canMan
   const invalidFields = useRef(new Map());
   const parameterDrafts = useRef(new Map());
   const latest = useRef(null); const revision = useRef(0); const savedEdit = useRef(0); const edits = useRef(0); const saving = useRef(null); const alive = useRef(true); const timer = useRef(null);
-  const graph = draft?.graph || { nodes: [], edges: [] }; const readOnly = Boolean(runId || run);
+  const graph = useMemo(() => {
+    const source = draft?.graph || emptyWorkflow.graph;
+    const positioned = node => Number.isFinite(node.position?.x) && Number.isFinite(node.position?.y);
+    if (source.nodes.every(positioned)) return source;
+    const layout = arrangeWorkflow(source);
+    return { ...source, nodes: source.nodes.map((node, i) => positioned(node) ? node : layout.nodes[i]) };
+  }, [draft?.graph]);
+  const readOnly = Boolean(runId || run);
   const outputStorage = run?.storage_node || draft?.storage_node || "";
   const stepNodes = useMemo(() => arrangeWorkflow(graph).nodes.sort((a, b) => a.position.x - b.position.x || a.position.y - b.position.y), [graph]);
   const byType = useMemo(() => new Map(definitions.map((item) => [item.type, item])), [definitions]);
