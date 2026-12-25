@@ -241,3 +241,14 @@
 
 .wf-node-placement { color:var(--text); font-size:.78rem; line-height:1.45; overflow-wrap:anywhere; }
 .wf-gpu-options input[type="radio"] { inline-size:18px; block-size:18px; margin:0; flex-shrink:0; }
+
+.wf-training-placement { display:grid; gap:10px; min-inline-size:0; }
+.wf-training-placement > label, .wf-placement-worker > label { font-size:.87rem; font-weight:600; }
+.wf-training-placement > p { margin:0; }
+.wf-placement-workers { display:grid; gap:12px; }
+.wf-placement-workers:empty { display:none; }
+.wf-placement-worker { display:grid; gap:8px; min-inline-size:0; margin:0; padding:10px 12px; border:1px solid var(--panel-border); border-radius:var(--radius-md); overflow-wrap:anywhere; }
+.wf-placement-worker > legend { padding-inline:4px; font-size:.82rem; font-weight:600; }
+.wf-placement-worker .toolbar { flex-wrap:wrap; }
+.wf-placement-state { overflow-wrap:anywhere; }
+.wf-placement-state small { display:block; }
