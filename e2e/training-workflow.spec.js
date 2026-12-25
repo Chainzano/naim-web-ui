@@ -22,23 +22,10 @@ test("LoRA graph saves both GPU assignments and clears obsolete selections", asy
       { gpu_device: "/dev/dri/renderD128", name: "Radeon 8060S" },
     ] } },
   ];
-  const train = catalogue.blocks.find(block => block.type === "train");
-  const peerFields = [
-    { key: "lora_peer_node", label: "Second LoRA node", type: "node", default: "",
-      help: "Select a second worker with an approved peer profile." },
-    { key: "lora_peer_gpu", label: "Second LoRA GPU", type: "string", default: "0",
-      help: "Select one GPU on the peer." },
-  ];
-  const blocks = catalogue.blocks.map(block => block !== train ||
-    block.fields.some(field => field.key === "lora_peer_node") ? block : {
-    ...block,
-    fields: block.fields.flatMap(field => field.key === "gpu_ids" ? [field, ...peerFields] : [field]),
-  });
   const reply = (route, json) => route.fulfill({ json });
   await page.route(url => url.pathname === "/api/v1/hostd/hosts", route => reply(route, { hosts, items: hosts }));
   await page.route(url => url.pathname === "/api/v1/host-observations", route => reply(route, { observations }));
   await page.route("**/api/v1/training/resources", route => reply(route, { gpu_nodes: hosts.map(host => host.node_name) }));
-  await page.route("**/api/v1/training/blocks", route => reply(route, { ...catalogue, blocks }));
   await page.route("**/api/v1/training/drafts/lora-placement/estimate", route => reply(route, {
     revision: state.drafts[0].revision,
     estimate: {
