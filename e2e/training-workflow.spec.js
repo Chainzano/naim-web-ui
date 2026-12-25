@@ -7,8 +7,179 @@ import { naimContracts } from "../naimContracts.js";
 const { catalogue } = naimContracts.training;
 const gallery = process.env.NAIM_TRAINING_GALLERY;
 
+const groupField = catalogue.blocks.find(block => block.type === "train").fields
+  .find(field => field.type === "training_placement");
+
+async function groupNodeFixture(page) {
+  const hosts = [
+    { node_name: "gx10", session_state: "connected" },
+    { node_name: "ms-395-0", session_state: "connected" },
+    { node_name: "hpc1", session_state: "connected" },
+    { node_name: "storage-a", session_state: "connected" },
+  ];
+  const observations = [
+    { node_name: "gx10", gpu_telemetry: { devices: [
+      { gpu_device: "0", name: "NVIDIA GB10" },
+      { gpu_device: "1", name: "Second CUDA GPU" },
+    ] } },
+    { node_name: "ms-395-0", gpu_telemetry: { devices: [
+      { gpu_device: "/dev/dri/renderD128", name: "Radeon 8060S" },
+    ] } },
+    { node_name: "hpc1", gpu_telemetry: { devices: [
+      { gpu_device: "2", name: "RTX PRO 6000" },
+    ] } },
+  ];
+  await page.route(url => url.pathname === "/api/v1/hostd/hosts", route => route.fulfill({ json: { hosts, items: hosts } }));
+  await page.route(url => url.pathname === "/api/v1/host-observations", route => route.fulfill({ json: { observations } }));
+  await page.route("**/api/v1/training/resources", route => route.fulfill({ json: {
+    gpu_nodes: observations.map(item => item.node_name),
+    storage_nodes: [{ node_name: "storage-a", connected: true }],
+  } }));
+}
+
+async function groupScreenshot(page, testInfo, name, target) {
+  if (!process.env.NAIM_GROUP_GALLERY) return;
+  await target.evaluate(element => element.scrollIntoView({ block: "center", inline: "nearest" }));
+  const folder = process.env.NAIM_GROUP_GALLERY;
+  await mkdir(folder, { recursive: true });
+  await page.screenshot({ path: join(folder, `${testInfo.project.name}-${name}.png`) });
+}
+
+test("training group placement covers all devices and preserves the coordinator when saved", async ({ page }, testInfo) => {
+  const state = await fixture(page, "training_operator");
+  await groupNodeFixture(page);
+  state.drafts.push({
+    id: "group-placement", revision: 1, output_name: "Training placement", gpu_budget_hours: 1,
+    graph: {
+      nodes: [{ id: "train", type: "train", label: "Train grouped model", position: { x: 0, y: 0 },
+        settings: { node_name: "gx10", gpu_ids: ["0"], method: "sft_lora", max_minutes: 30,
+          lora_peer_node: "ms-395-0", lora_peer_gpu: "/dev/dri/renderD128" } }],
+      edges: [],
+    },
+  });
+  const persisted = () => state.drafts[0].graph.nodes[0].settings;
+  await page.route("**/api/v1/training/drafts/group-placement/estimate", route => route.fulfill({ json: {
+    revision: state.drafts[0].revision,
+    estimate: {
+      actions: [{ block_id: "train", label: "Train grouped model", node_name: persisted().node_name,
+        gpu_ids: persisted().gpu_ids, training_placement: persisted().training_placement,
+        duration_cap_minutes: 30, gpu_hour_cap: 2, resource_minimums: {} }],
+      gpu_hour_cap: 2, budget_hours: 1, serial_duration_cap_minutes: 30,
+    },
+  } }));
+  const openDraft = async () => {
+    await page.goto("/training");
+    await page.getByRole("button", { name: "New run", exact: true }).click();
+    await page.getByLabel("Open a saved draft", { exact: true }).selectOption("group-placement");
+  };
+  await openDraft();
+  const mode = page.getByRole("combobox", { name: "Execution mode" });
+  await expect(mode).toHaveValue("joint");
+  await page.getByRole("combobox", { name: "Training method", exact: true }).selectOption("sft_qlora");
+  await page.getByRole("button", { name: "Save draft", exact: true }).click();
+  await expect.poll(persisted).toMatchObject({
+    method: "sft_qlora", training_placement: {
+      mode: "joint", workers: [{ node_name: "gx10", gpu_ids: ["0"] },
+        { node_name: "ms-395-0", gpu_ids: ["/dev/dri/renderD128"] }],
+    },
+  });
+  expect(persisted()).not.toHaveProperty("lora_peer_node");
+  await mode.selectOption("single");
+  await expect(page.getByRole("combobox", { name: "Execution node", exact: true })).toHaveValue("gx10");
+  await expect(page.getByRole("checkbox", { name: /GPU 0 .*NVIDIA GB10/ })).toBeChecked();
+  await groupScreenshot(page, testInfo, "group-single", mode);
+  await mode.selectOption("joint");
+  const primary = page.getByRole("group", { name: "GPUs on gx10" });
+  await primary.getByRole("checkbox", { name: /Second CUDA GPU/ }).check();
+  await expect(page.getByRole("status").filter({ hasText: /^2 GPUs selected/ })).toBeVisible();
+  const addWorker = page.getByRole("combobox", { name: "Add worker" });
+  await expect(addWorker.locator("option")).toHaveText(["Select another node", "hpc1", "ms-395-0"]);
+  await addWorker.selectOption("ms-395-0");
+  const amd = page.getByRole("group", { name: "GPUs on ms-395-0" }).getByRole("checkbox", { name: /Radeon 8060S/ });
+  await amd.check();
+  await groupScreenshot(page, testInfo, "group-joint", amd);
+  await addWorker.selectOption("hpc1");
+  await page.getByRole("group", { name: "GPUs on hpc1" }).getByRole("checkbox", { name: /RTX PRO 6000/ }).check();
+  await expect(page.getByRole("combobox", { name: "Add worker" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Make ms-395-0 primary", exact: true }).click();
+  await mode.selectOption("independent");
+  await page.getByRole("combobox", { name: "Training method", exact: true }).selectOption("sft_qlora");
+  await expect(page.getByRole("region", { name: "Action time" })).toContainText("900 s");
+  const saved = { mode: "independent", workers: [
+    { node_name: "ms-395-0", gpu_ids: ["/dev/dri/renderD128"] },
+    { node_name: "gx10", gpu_ids: ["0", "1"] },
+    { node_name: "hpc1", gpu_ids: ["2"] },
+  ] };
+  await page.getByRole("button", { name: "Save draft", exact: true }).click();
+  await expect.poll(persisted).toMatchObject({
+    node_name: "ms-395-0", gpu_ids: ["/dev/dri/renderD128"], method: "sft_qlora", training_placement: saved,
+  });
+  expect(persisted()).not.toHaveProperty("lora_peer_node");
+  expect(persisted()).not.toHaveProperty("lora_peer_gpu");
+  await openDraft();
+  await expect(mode).toHaveValue("independent");
+  const node = page.locator(".wf-node, .wf-step").filter({ hasText: "Train grouped model" });
+  await expect(node).toContainText("Independent runs");
+  await expect(node).toContainText("Primary ms-395-0");
+  await expect(node).toContainText("gx10 / 0, 1");
+  await expect(node).toContainText("hpc1 / 2");
+  await groupScreenshot(page, testInfo, "group-independent", mode);
+  await page.getByRole("button", { name: "Estimate resources", exact: true }).click();
+  const estimate = page.getByRole("region", { name: "Training resource estimate" });
+  await estimate.getByText("Limits for each action", { exact: true }).click();
+  await expect(estimate.getByRole("row", { name: /Train grouped model/ })).toContainText("hpc1 / 2");
+  await groupScreenshot(page, testInfo, "group-estimate", estimate.getByRole("row", { name: /Train grouped model/ }));
+  await page.getByRole("button", { name: "Remove hpc1", exact: true }).click();
+  await expect(page.getByRole("group", { name: "GPUs on hpc1" })).toHaveCount(0);
+  expect(state.errors).toEqual([]);
+});
+
+test("generated executor plans can select a training group", async ({ page }, testInfo) => {
+  const operation = { type: "runtime.example.train", label: "Train registered model", description: "Train the model.",
+    category: "train", inputs: [], outputs: [{ key: "output", type: "model" }], fields: [
+      groupField,
+      { key: "node_name", type: "node", label: "Execution node", default: "", help: "Choose an execution node." },
+      { key: "gpu_ids", type: "gpus", label: "GPUs", default: [], help: "Choose GPUs." },
+    ] };
+  const state = await fixture(page, "training_operator", [operation]);
+  await groupNodeFixture(page);
+  await page.route("**/api/v1/training/plans**", route => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { plans: [
+      { id: "example.group", label: "Registered model", parameters: { type: "object", properties: {} } },
+    ] } });
+    const draft = { id: "generated-group", revision: 1, ...route.request().postDataJSON(),
+      graph: { nodes: [{ id: "train", type: operation.type, position: { x: 0, y: 0 },
+        settings: { node_name: "gx10", gpu_ids: ["0"] } }], edges: [] } };
+    state.drafts.push(draft);
+    return route.fulfill({ json: { draft }, status: 201 });
+  });
+  await page.goto("/training");
+  await page.getByRole("button", { name: "New run", exact: true }).click();
+  await page.getByLabel("Workflow template", { exact: true }).selectOption("example.group");
+  await page.getByLabel("Experiment name", { exact: true }).fill("Group plan");
+  await page.getByLabel("Output storage", { exact: true }).selectOption("storage-a");
+  await page.getByRole("button", { name: "Create editable plan", exact: true }).click();
+  await page.getByRole("combobox", { name: "Execution mode" }).selectOption("joint");
+  await page.getByRole("combobox", { name: "Add worker" }).selectOption("ms-395-0");
+  const peer = page.getByRole("group", { name: "GPUs on ms-395-0" }).getByRole("checkbox", { name: /Radeon 8060S/ });
+  await peer.check();
+  await page.getByRole("button", { name: "Save draft", exact: true }).click();
+  await expect.poll(() => state.drafts[0].graph.nodes[0].settings.training_placement).toEqual({
+    mode: "joint", workers: [{ node_name: "gx10", gpu_ids: ["0"] },
+      { node_name: "ms-395-0", gpu_ids: ["/dev/dri/renderD128"] }],
+  });
+  await groupScreenshot(page, testInfo, "group-generated", peer);
+  expect(state.errors).toEqual([]);
+});
+
 test("LoRA graph saves both GPU assignments and clears obsolete selections", async ({ page }, testInfo) => {
   const state = await fixture(page, "training_operator");
+  await page.route("**/api/v1/training/blocks", route => route.fulfill({ json: {
+    ...catalogue,
+    blocks: catalogue.blocks.map(block => ({
+      ...block, fields: block.fields.filter(field => field.key !== "training_placement"),
+    })),
+  } }));
   const hosts = [
     { node_name: "gx10", session_state: "connected", storage_root: "/training" },
     { node_name: "ms-395-0", session_state: "connected", storage_root: "/training" },
@@ -107,59 +278,68 @@ test("LoRA graph saves both GPU assignments and clears obsolete selections", asy
   expect(state.errors).toEqual([]);
 });
 
-test("paired LoRA resumes both workers from a retained checkpoint", async ({ page }, testInfo) => {
-  const state = await fixture(page, "training_operator");
-  const graph = {
-    nodes: [{ id: "train", type: "train", label: "Train LoRA", position: { x: 0, y: 0 },
-      settings: { node_name: "gx10", method: "sft_lora", gpu_ids: ["0"], max_minutes: 30,
-        lora_peer_node: "ms-395-0", lora_peer_gpu: "/dev/dri/renderD128" } }],
-    edges: [],
-  };
-  const training = {
-    id: "lora-resume", kind: "run", output_name: "Paired LoRA interrupted", status: "failed",
-    graph, budget: { limit_hours: 1, remaining_hours: 0.5 }, completed_stages: 0, total_stages: 1,
-    stages: [{
-      key: "train", label: "Train LoRA", status: "failed", job_id: "lo-ra", lora_checkpoint_available: true,
-      job: {
-        id: "lo-ra", status: "failed", phase: "failed", training_config: graph.nodes[0].settings,
-        lora_nodes: [{ node_name: "gx10", status: "failed" }, { node_name: "ms-395-0", status: "stopped" }],
-      },
-    }],
-  };
-  state.executionJobs.push(training.stages[0].job);
-  state.runs.push(training);
-  await page.route("**/api/v1/training/runs/lora-resume/blocks/train/recover", route => {
-    state.recoveries.push(route.request().postDataJSON());
-    const stage = training.stages[0];
-    stage.recovery_pending = true;
-    stage.lora_checkpoint_available = false;
-    stage.status = "queued";
-    training.status = "running";
-    return route.fulfill({ json: { run: { owner_user_id: 7, ...training } } });
+for (const useGroup of [false, true]) {
+  test(`${useGroup ? "Training group" : "Paired LoRA"} resumes workers from a retained checkpoint`, async ({ page }, testInfo) => {
+    const state = await fixture(page, "training_operator");
+    if (useGroup) await groupNodeFixture(page);
+    const workers = [{ node_name: "gx10", gpu_ids: ["0"], status: "failed" },
+      { node_name: "ms-395-0", gpu_ids: ["/dev/dri/renderD128"], status: "stopped" }];
+    const graph = {
+      nodes: [{ id: "train", type: "train", label: "Train LoRA", position: { x: 0, y: 0 },
+        settings: { node_name: "gx10", method: "sft_lora", gpu_ids: ["0"], max_minutes: 30,
+          ...(useGroup ? { training_placement: { mode: "joint", workers: workers.map(({ node_name, gpu_ids }) => ({ node_name, gpu_ids })) } }
+            : { lora_peer_node: "ms-395-0", lora_peer_gpu: "/dev/dri/renderD128" }) } }],
+      edges: [],
+    };
+    const training = {
+      id: "lora-resume", kind: "run", output_name: "Paired LoRA interrupted", status: "failed",
+      graph, budget: { limit_hours: 1, remaining_hours: 0.5 }, completed_stages: 0, total_stages: 1,
+      stages: [{
+        key: "train", label: "Train LoRA", status: "failed", job_id: "lo-ra", ...(useGroup ? { training_checkpoint_available: true } : { lora_checkpoint_available: true }),
+        job: {
+          id: "lo-ra", status: "failed", phase: "failed", training_config: graph.nodes[0].settings,
+          ...(useGroup ? { training_workers: workers } : { lora_nodes: workers }),
+        },
+      }],
+    };
+    state.executionJobs.push(training.stages[0].job);
+    state.runs.push(training);
+    await page.route("**/api/v1/training/runs/lora-resume/blocks/train/recover", route => {
+      state.recoveries.push(route.request().postDataJSON());
+      const stage = training.stages[0];
+      stage.recovery_pending = true;
+      stage.lora_checkpoint_available = false;
+      stage.training_checkpoint_available = false;
+      stage.status = "queued";
+      training.status = "running";
+      return route.fulfill({ json: { run: { owner_user_id: 7, ...training } } });
+    });
+    await page.goto("/training?run=lora-resume");
+    const inspector = page.getByRole("complementary", { name: "Selected action" });
+    const states = inspector.getByRole("region", { name: useGroup ? "Training workers" : "LoRA workers" });
+    await expect(states).toContainText("gx10");
+    await expect(states).toContainText("ms-395-0");
+    const resume = inspector.getByRole("button", { name: "Resume from checkpoint", exact: true });
+    await expect(resume).toBeEnabled();
+    if (useGroup) await groupScreenshot(page, testInfo, "group-resume", resume);
+    else if (gallery) {
+      await resume.evaluate(button => button.scrollIntoView({ block: "center", inline: "nearest" }));
+      await screenshot(page, testInfo, "lora-resume", { fullPage: false });
+    }
+    await inspector.getByRole("spinbutton", { name: "Run budget for the next attempt · GPU-hours" }).fill("2");
+    await resume.click();
+    await expect.poll(() => state.recoveries).toEqual([{ action: "resume_checkpoint", gpu_budget_hours: 2 }]);
+    await expect(resume).toHaveCount(0);
+    const queued = inspector.getByText("The next attempt is queued. Waiting for its inputs or resources.");
+    await expect(queued).toBeVisible();
+    if (useGroup) await groupScreenshot(page, testInfo, "group-queued", queued);
+    else if (gallery) {
+      await queued.evaluate(message => message.scrollIntoView({ block: "center", inline: "nearest" }));
+      await screenshot(page, testInfo, "lora-recovery-queued", { fullPage: false });
+    }
+    expect(state.errors).toEqual([]);
   });
-  await page.goto("/training?run=lora-resume");
-  const inspector = page.getByRole("complementary", { name: "Selected action" });
-  const workers = inspector.getByRole("region", { name: "LoRA workers" });
-  await expect(workers).toContainText("gx10");
-  await expect(workers).toContainText("ms-395-0");
-  const resume = inspector.getByRole("button", { name: "Resume from checkpoint", exact: true });
-  await expect(resume).toBeEnabled();
-  if (gallery) {
-    await resume.evaluate(button => button.scrollIntoView({ block: "center", inline: "nearest" }));
-    await screenshot(page, testInfo, "lora-resume", { fullPage: false });
-  }
-  await inspector.getByRole("spinbutton", { name: "Run budget for the next attempt · GPU-hours" }).fill("2");
-  await resume.click();
-  await expect.poll(() => state.recoveries).toEqual([{ action: "resume_checkpoint", gpu_budget_hours: 2 }]);
-  await expect(resume).toHaveCount(0);
-  const queued = inspector.getByText("The next attempt is queued. Waiting for its inputs or resources.");
-  await expect(queued).toBeVisible();
-  if (gallery) {
-    await queued.evaluate(message => message.scrollIntoView({ block: "center", inline: "nearest" }));
-    await screenshot(page, testInfo, "lora-recovery-queued", { fullPage: false });
-  }
-  expect(state.errors).toEqual([]);
-});
+}
 
 test("remote check selects its own node and GPU without a local worker registration", async ({page}, testInfo) => {
   const remote = {fingerprint:"a".repeat(64), name:"GX checks", nodes:[{node_name:"gx-private", session_state:"connected", gpu_telemetry:{devices:[{gpu_device:"0",name:"Target CUDA",total_vram_mb:0,free_vram_mb:0},{gpu_device:"1",name:"Discrete CUDA",total_vram_mb:24000,free_vram_mb:0}]}}]};

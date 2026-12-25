@@ -4,6 +4,8 @@ import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router";
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { cudaTrainingNodes, trainingNodeName } from "./trainingNodeResources.js";
+import TrainingPlacementEditor from "./TrainingPlacement.jsx";
+import { placementModeLabel, placementWorkers, trainingPlacement } from "./trainingPlacement.js";
 import { ReactFlow, Background, Controls, Handle, Position, applyNodeChanges } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import "./trainingWorkflow.css";
@@ -97,6 +99,13 @@ export function FieldHelp({ label, children }) {
 }
 
 function WorkflowPlacement({ type, settings }) {
+  const placement = trainingPlacement(settings);
+  if (placement) return <small className="wf-node-placement">
+    {placementModeLabel[placement.mode]}
+    {placement.workers.map((worker, index) => <React.Fragment key={worker.node_name}>
+      <br />{index === 0 ? "Primary " : ""}{worker.node_name}{worker.gpu_ids.length ? ` / ${worker.gpu_ids.join(", ")}` : ""}
+    </React.Fragment>)}
+  </small>;
   const nodeName = settings?.node_name;
   if (!nodeName) return null;
   const peer = type === "train" && (settings.method ?? "sft_lora") === "sft_lora" && settings.lora_peer_node;
@@ -405,23 +414,51 @@ export default function TrainingWorkflow({ canManage = true, canControl = canMan
     if (readOnly) setRunView(view => ({ ...view, positions: Object.fromEntries(arranged.nodes.map(node => [node.id, node.position])) }));
     else changeGraph(arranged);
   }
-  const loraPairFields = definition?.fields.some(field => field.key === "lora_peer_node");
+  const supportsTrainingGroup = definition?.fields.some(field => field.type === "training_placement");
+  const existingPlacement = trainingPlacement(current?.settings);
+  const legacyPair = supportsTrainingGroup && current.settings.lora_peer_node && !existingPlacement;
+  const placementMode = existingPlacement?.mode || (legacyPair ? "joint" : "single");
+  const loraPairFields = !supportsTrainingGroup && definition?.fields.some(field => field.key === "lora_peer_node");
   const loraMethod = loraPairFields && (current.settings.method ?? "sft_lora") === "sft_lora";
   const peerNode = loraMethod ? current.settings.lora_peer_node : "";
   const devicesOn = nodeName => observations.find(item => item.node_name === nodeName)?.gpu_telemetry?.devices || [];
   function settings(values) {
-    if (loraPairFields) {
+    if (legacyPair && Object.hasOwn(values, "method") && values.method !== "sft_lora") {
+      values = { ...values, training_placement: { mode: "joint", workers: placementWorkers(manualSettings) } };
+    }
+    if (loraPairFields || supportsTrainingGroup) {
       const next = { ...manualSettings, ...values };
-      if (Object.hasOwn(values, "node_name") && next.node_name !== manualSettings.node_name)
+      if (Object.hasOwn(values, "node_name") && !Object.hasOwn(values, "gpu_ids") &&
+          next.node_name !== manualSettings.node_name)
         values = { ...values, gpu_ids: [] };
       if (next.lora_peer_node && (next.lora_peer_node === next.node_name || !next.node_name || (next.method ?? "sft_lora") !== "sft_lora"))
         values = { ...values, lora_peer_node: "", lora_peer_gpu: "0" };
     }
     if (readOnly) {
+      if (Object.hasOwn(values, "training_placement") && manualSettings.lora_peer_node)
+        values = { ...values, lora_peer_node: "", lora_peer_gpu: "0" };
       if (canRecover) setRecoverySettings(previous => ({ ...previous, [selected]: { ...previous[selected], ...values } }));
       return;
     }
-    changeGraph({ ...graph, nodes: graph.nodes.map((node) => node.id === selected ? { ...node, settings: { ...node.settings, ...values } } : node) });
+    changeGraph({ ...graph, nodes: graph.nodes.map(node => {
+      if (node.id !== selected) return node;
+      const next = { ...node.settings, ...values };
+      if (Object.hasOwn(values, "training_placement")) {
+        if (!trainingPlacement(next)) delete next.training_placement;
+        delete next.lora_peer_node;
+        delete next.lora_peer_gpu;
+      }
+      return { ...node, settings: next };
+    }) });
+  }
+  function changePlacement(mode, workers) {
+    const primary = workers[0];
+    const updates = {
+      node_name: primary?.node_name || "",
+      gpu_ids: primary?.gpu_ids || [],
+      training_placement: mode === "single" ? {} : { mode, workers },
+    };
+    settings(updates);
   }
   async function check(start = false) { const invalid = [...invalidFields.current.values()].find(id => graph.nodes.some(node => node.id === id)); if (invalid) { chooseAction(invalid); throw new Error("Correct the marked parameter fields before checking or starting this plan."); } const saved = await flush(); const response = await fetchJson(path(`drafts/${encodeURIComponent(saved.id)}/${start ? "start" : "validate"}`), send("POST", { revision: saved.revision })); if (response.validation) { setValidation(response.validation); const id = response.validation.errors?.[0]?.block_id; if (id) setSelected(id); } if (response.run) onStarted(response.run.id); }
   const nodesById = new Map(graph.nodes.map(node => [node.id, node]));
@@ -471,12 +508,19 @@ export default function TrainingWorkflow({ canManage = true, canControl = canMan
     for (const key of ["lora_peer_node", "lora_peer_gpu"]) {
       if (key in defaults) settings[key] = current.settings[key] ?? defaults[key];
     }
+    if (supportsTrainingGroup) {
+      for (const key of ["training_placement", "lora_peer_node", "lora_peer_gpu", "node_name"]) {
+        delete settings[key];
+        if (Object.hasOwn(current.settings, key)) settings[key] = current.settings[key];
+      }
+    }
     if (settings.lora_peer_node && (settings.lora_peer_node === settings.node_name || !settings.node_name)) {
       settings.lora_peer_node = "";
       settings.lora_peer_gpu = "0";
     }
     const importedGpus = loraPairFields && current.settings.node_name !== settings.node_name ? [] : current.settings.gpu_ids;
-    const omitted = new Set(["gpu_ids", "lora_peer_node", "lora_peer_gpu", "dataset_artifact", "dataset_sources", "dataset_root", "validation_source", "word_vocabulary_source", "initial_reader_path", "resume_from_checkpoint", "storage_publication", "training_image", "gpu_budget_path", "gpu_budget_hours", "gpu_budget_shutdown_seconds", "max_runtime_seconds", "workflow_deadline_seconds", "workflow_reserved_hours"]);
+    const omitted = new Set(["gpu_ids", "lora_peer_node", "lora_peer_gpu", "training_placement",
+      "training_workers", "training_group", "dataset_artifact", "dataset_sources", "dataset_root", "validation_source", "word_vocabulary_source", "initial_reader_path", "resume_from_checkpoint", "storage_publication", "training_image", "gpu_budget_path", "gpu_budget_hours", "gpu_budget_shutdown_seconds", "max_runtime_seconds", "workflow_deadline_seconds", "workflow_reserved_hours"]);
     const advanced = Object.fromEntries(Object.entries(source).filter(([key]) => !(key in defaults) && !omitted.has(key)));
     const inputId = graph.edges.find(edge => edge.target === selected && edge.targetHandle === "dataset")?.source;
     changeGraph({ ...graph, nodes: graph.nodes.map(node => node.id === selected ? { ...node, settings: { ...settings, gpu_ids: importedGpus, max_minutes: current.settings.max_minutes }, advanced } : node.id === inputId && node.type === "verify" ? { ...node, advanced: { ...node.advanced, feature_cache_paths: advanced.feature_cache_paths || [] } } : node) });
@@ -494,6 +538,14 @@ export default function TrainingWorkflow({ canManage = true, canControl = canMan
       settings({ [field.key]: manual });
     }
     let control;
+    if (field.type === "training_placement") {
+      return <div className="wf-field" key={field.key}>
+        <TrainingPlacementEditor id={id} mode={placementMode} workers={placementWorkers(current.settings)}
+          nodes={cudaTrainingNodes(nodes, gpuNodes)} devicesOn={devicesOn}
+          disabled={props.disabled || completeState} registeredExecutor={current.type.startsWith("runtime.")}
+          onChange={changePlacement} />
+      </div>;
+    }
     if (field.type === "schema") {
       const uiSchema = {
         ...(value?.source_type === "storage" && field.schema.properties?.source ? { source: { "ui:widget": "TrainingStorageSource" } } : {}),
@@ -568,7 +620,7 @@ export default function TrainingWorkflow({ canManage = true, canControl = canMan
       const remote = definition.controller_check;
       const choices = remote ? remote.nodes.filter(node => node.session_state === "connected").map(node => ({ value: node.node_name, label: `${remote.name} · ${node.node_name}` })) : needsGpu ? cudaTrainingNodes(nodes, gpuNodes) : nodes;
       const unavailable = value && !choices.some(node => (node.value || node.node_name) === value);
-      const deviceKind = loraMethod ? "GPU" : "CUDA";
+      const deviceKind = loraMethod || supportsTrainingGroup ? "GPU" : "CUDA";
       control = <><select {...props}><option value="">{needsGpu ? `Select a ${deviceKind} node` : "Select a node"}</option>{unavailable && <option value={value} disabled>{value} · {needsGpu ? `${deviceKind} telemetry unavailable` : "unavailable"}</option>}{choices.map(node => <option key={node.value || node.node_name} value={node.value || node.node_name}>{node.label || node.node_name || node.value}</option>)}</select>{needsGpu && !choices.length && <p className="list-detail">No registered node reports {deviceKind === "GPU" ? "GPUs" : "CUDA GPUs"}. Check its connection and GPU telemetry.</p>}</>;
     }
     else if (field.type === "artifact") control = <select {...props}><option value="">Select a saved resource</option>{resources.artifacts?.map(item => <option key={item.id} value={item.id}>{item.name} · {item.kind} · {item.storage_node}</option>)}</select>;
@@ -588,6 +640,7 @@ export default function TrainingWorkflow({ canManage = true, canControl = canMan
     return <div className="wf-field" key={field.key}><div className="wf-field-title"><label htmlFor={id}>{field.label}</label><WorkflowFieldType field={field.key === "lora_peer_gpu" ? { ...field, type: "gpus" } : field} /><FieldHelp label={field.label}>{current.type === "model" && field.key === "model_path" && current.settings.source_job_id ? "The encoder directory comes from the selected completed reader. NAIM restores its trained reader output separately. Select another model to change the source." : field.help}{field.options && <ul>{field.options.map(([key, label]) => <li key={key}>{label}</li>)}</ul>}</FieldHelp></div>{control}</div>;
   }
   function showField(field) {
+    if (supportsTrainingGroup && placementMode !== "single" && ["node_name", "gpu_ids"].includes(field.key)) return false;
     if (field.key === "lora_peer_node" && !loraMethod) return false;
     if (field.key === "lora_peer_gpu" && !peerNode) return false;
     return (!field.when_empty || !current.settings[field.when_empty]) &&
@@ -615,6 +668,7 @@ export default function TrainingWorkflow({ canManage = true, canControl = canMan
     if (["new_attempt", "resume_checkpoint"].includes(action)) { setRecoverySettings({}); setRecoverySources({}); setRecoveryBudget(null); setUpdatePendingExecutor(false); parameterDrafts.current.clear(); invalidFields.current.clear(); }
   }
   const report = currentStage?.job?.result || currentStage?.result;
+  const groupWorkers = currentStage?.job?.training_workers;
   const canRetryPublication = report?.storage_publication &&
     (report.storage_publication.status === "failed" ||
       (report.compute_status === "completed" && report.storage_publication.status === "publishing"));
@@ -635,7 +689,7 @@ export default function TrainingWorkflow({ canManage = true, canControl = canMan
         {!readOnly && <div className="wf-field"><label htmlFor={fieldId("wf-draft")}>Saved drafts</label><select id={fieldId("wf-draft")} className="text-input" value={draft.id} onChange={(event) => act(async () => { await flush(); accept((await fetchJson(path(`drafts/${event.target.value}`))).draft); })}>{drafts.map((d) => <option key={d.id} value={d.id}>{d.output_name || d.id}</option>)}</select></div>}
         {!readOnly && <TrainingBudgetSelector fetchJson={fetchJson} path={path} value={draft.experiment_budget_id || ""} onChange={value => update({ experiment_budget_id: value })} disabled={busy} Help={FieldHelp} owner={draft.operator_username || ""} onBusy={setBudgetBusy} onSelected={setSelectedBudget} />}
       </div>
-      {runId && <TrainingStorage runId={runId} fetchJson={fetchJson} path={path} canManage={canControl} canConfigure={canRegister} nodeNames={[...new Set([run?.storage_node, ...(run?.graph?.nodes || []).map(node => node.settings?.node_name)].filter(Boolean))]} />}
+      {runId && <TrainingStorage runId={runId} fetchJson={fetchJson} path={path} canManage={canControl} canConfigure={canRegister} nodeNames={[...new Set([run?.storage_node, ...(run?.graph?.nodes || []).flatMap(node => placementWorkers(node.settings || {}).map(worker => worker.node_name))].filter(Boolean))]} />}
       <TrainingBudgetSummary budget={run?.experiment_budget} fetchJson={fetchJson} path={path} canManage={canManage} Help={FieldHelp} onChanged={budget => setRun(current => ({ ...current, experiment_budget: budget }))} />
       {run && <div className="wf-run-summary" role="status"><span className="tag">{statusText(run.status)}</span><span>{run.completed_stages} / {run.total_stages} stages</span><span>Run GPU-hours: {number(run.budget?.used_hours)} used · {number(run.budget?.reserved_hours)} reserved · {number(Math.max(0, (run.budget?.limit_hours ?? 0) - (run.budget?.used_hours ?? 0)))} unspent · {number(run.budget?.remaining_hours)} available to reserve</span></div>}
       {run?.status === "completed" && <WorkflowResults run={run} />}
@@ -669,7 +723,18 @@ export default function TrainingWorkflow({ canManage = true, canControl = canMan
             {currentStage?.job_id && <div className="wf-reconcile"><button className="ghost-button" type="button" disabled={busy || !canControl} onClick={() => act(() => recovery("reconcile"))}>Reconcile worker execution</button>{currentStage.job?.reconciliation && <p className="list-detail">Worker check: {statusText(currentStage.job.reconciliation.status)} · {currentStage.job.reconciliation.result?.state || "Waiting for confirmation"}</p>}</div>}
             {!canRecover && canRetryPublication && <section className="wf-recovery" aria-label="Recover file transfer"><h5>Recover file transfer</h5><p className="list-detail">Compute finished. Retry sending saved files without training again.</p><button className="primary-button" type="button" disabled={busy || !canControl} onClick={() => act(() => recovery("retry_transfer"))}>Retry file transfer</button></section>}
             {currentStage?.release_progress && <section className="wf-recovery" aria-label="Workspace release progress"><h5>Local working copies</h5><p role="status">{currentStage.release_progress.completed} of {currentStage.release_progress.total} workspaces released. {currentStage.release_progress.retained} attempts kept for recovery.</p><progress aria-label="Workspace release" value={currentStage.release_progress.completed} max={Math.max(1,currentStage.release_progress.total)} /></section>}
-            {currentStage?.job?.lora_nodes?.length > 0 && !currentStage.recovery_pending &&
+            {groupWorkers?.length > 0 && !currentStage.recovery_pending &&
+              <section className="wf-execution-summary" aria-label="Training workers">
+                <h5>Training workers</h5>
+                <dl>{groupWorkers.map(worker => <div className="wf-placement-state" key={worker.node_name}>
+                  <dt>{worker.node_name}{worker.gpu_ids?.length ? ` / ${worker.gpu_ids.join(", ")}` : ""}</dt>
+                  <dd>
+                    {statusText(worker.status)}
+                    {worker.error_message && <small>{worker.error_message}</small>}
+                  </dd>
+                </div>)}</dl>
+              </section>}
+            {!groupWorkers?.length && currentStage?.job?.lora_nodes?.length > 0 && !currentStage.recovery_pending &&
               <section className="wf-execution-summary" aria-label="LoRA workers">
                 <h5>LoRA workers</h5>
                 <dl>{currentStage.job.lora_nodes.map(worker => <div key={worker.node_name}>
@@ -687,11 +752,11 @@ export default function TrainingWorkflow({ canManage = true, canControl = canMan
               });
             }} />}{current.type.startsWith("runtime.") && <TrainingExecutorVersion id={fieldId("wf-recovery-executor")} options={completeState && recoverySource?.executor ? [recoverySource.executor] : currentStage.executor_versions}
               selected={completeState && recoverySource?.executor ? recoverySource.executor.sha256 : executorDigest} disabled={busy || !canControl || completeState}
-              onChange={digest => { setUpdatePendingExecutor(false); setRecoveryExecutors(previous => ({...previous,[selected]:digest})); setRecoverySettings(previous => { const values={...(previous[selected] || {})}; delete values.parameters; return {...previous,[selected]:values}; }); parameterDrafts.current.clear(); invalidFields.current.clear(); }} Help={FieldHelp} />}{canControl && <div className="wf-field"><div className="wf-field-title"><label htmlFor={fieldId("wf-recovery-budget")}>Run budget for the next attempt · GPU-hours</label><FieldHelp label="Recovery run budget">The total run allowance includes every earlier attempt and all remaining actions. Increase it only when you want to allow more GPU time. The new limit applies when you start the next attempt.</FieldHelp></div><input id={fieldId("wf-recovery-budget")} className="text-input" type="number" step="any" min={run.budget?.limit_hours} disabled={busy || !canControl} value={recoveryBudget ?? run.budget?.limit_hours ?? ""} onChange={event => setRecoveryBudget(event.target.value)} /></div>}{currentStage.lora_checkpoint_available && !currentStage.recovery_pending &&
+              onChange={digest => { setUpdatePendingExecutor(false); setRecoveryExecutors(previous => ({...previous,[selected]:digest})); setRecoverySettings(previous => { const values={...(previous[selected] || {})}; delete values.parameters; return {...previous,[selected]:values}; }); parameterDrafts.current.clear(); invalidFields.current.clear(); }} Help={FieldHelp} />}{canControl && <div className="wf-field"><div className="wf-field-title"><label htmlFor={fieldId("wf-recovery-budget")}>Run budget for the next attempt · GPU-hours</label><FieldHelp label="Recovery run budget">The total run allowance includes every earlier attempt and all remaining actions. Increase it only when you want to allow more GPU time. The new limit applies when you start the next attempt.</FieldHelp></div><input id={fieldId("wf-recovery-budget")} className="text-input" type="number" step="any" min={run.budget?.limit_hours} disabled={busy || !canControl} value={recoveryBudget ?? run.budget?.limit_hours ?? ""} onChange={event => setRecoveryBudget(event.target.value)} /></div>}{(currentStage.training_checkpoint_available || currentStage.lora_checkpoint_available) && !currentStage.recovery_pending &&
               <div className="wf-lora-resume">
                 <button className="primary-button" type="button" disabled={busy || !canControl}
                   onClick={() => act(() => recovery("resume_checkpoint"))}>Resume from checkpoint</button>
-                <p className="list-detail">Resume both workers from the last saved step with the recorded settings. Edits apply when you start a new attempt.</p>
+                <p className="list-detail">Resume training from the last saved step with the recorded settings. Edits apply when you start a new attempt.</p>
               </div>}
             {canRetryPublication && <button className="primary-button" type="button" disabled={busy || !canControl} onClick={() => act(() => recovery("retry_transfer"))}>Retry file transfer</button>}{executorUpdate && !completeState && <div className="wf-field-title"><label className="wf-email-choice"><input type="checkbox" checked={updatePendingExecutor} disabled={busy || !canControl} onChange={event => setUpdatePendingExecutor(event.target.checked)} />Update connected pending actions</label><FieldHelp label="Connected executor updates">Use this executor version for connected downstream actions that have not started and still use the same recorded executor. NAIM checks their ports, CUDA requirements and parameter values before it saves any changes. Earlier attempts, other branches and separately selected versions keep their recorded executors.</FieldHelp></div>}{usesLegacyRuntime && <><div className="wf-field-title"><label className="wf-email-choice"><input type="checkbox" checked={updatePendingRuntime} disabled={busy || !canControl} onChange={event => setUpdatePendingRuntime(event.target.checked)} />Use this runtime for remaining actions</label><FieldHelp label="Runtime for remaining actions">Apply the configured runtime to actions that have not started. Each earlier attempt keeps its recorded version and results.</FieldHelp></div></>}<button className="ghost-button" type="button" disabled={busy || !canControl || Boolean(executorDigest && !executorUpdate)} onClick={() => act(() => recovery("new_attempt"))}>{completeState ? "Continue training" : recoverySource?.mode === "weights_only" ? "Start from model weights" : "Start a new attempt"}</button><p className="list-detail">This attempt uses the run's remaining GPU allowance.</p></div>}
             {currentStage?.controller_check && <section className="wf-result"><h5>Target check</h5><dl><dt>State</dt><dd>{currentStage.controller_check.state.replaceAll("_", " ")}</dd><dt>Node</dt><dd>{currentStage.controller_check.node_name}</dd>{currentStage.controller_check.assignment_id && <><dt>Worker assignment</dt><dd>{currentStage.controller_check.assignment_id}</dd></>}</dl><p className="list-detail">Input copying uses no GPU allocation. The target's measured GPU use belongs to this run's shared budget.</p></section>}
