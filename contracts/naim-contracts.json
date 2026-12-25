@@ -2396,7 +2396,7 @@
       },
       "mount_path": {
        "description": "Absolute path in the container.",
-       "pattern": "^/",
+       "pattern": "^/[^\\x00-\\x1f\\x7f]*$",
        "type": "string"
       },
       "name": {
@@ -2486,6 +2486,9 @@
       "type": "string"
      },
      "description": "Environment variables: names with text values.",
+     "propertyNames": {
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+     },
      "type": "object"
     },
     "features": {
@@ -2749,7 +2752,7 @@
            "examples": [
             "/models/whisper/model.bin"
            ],
-           "pattern": "^/",
+           "pattern": "^/[^\\x00-\\x1f\\x7f]*$",
            "type": "string"
           },
           "name": {
@@ -2907,7 +2910,7 @@
            "examples": [
             "/models/qwen3-tts"
            ],
-           "pattern": "^/",
+           "pattern": "^/[^\\x00-\\x1f\\x7f]*$",
            "type": "string"
           },
           "name": {
@@ -5418,7 +5421,8 @@
        },
        "host_ip": {
         "default": "127.0.0.1",
-        "description": "Address on the node.",
+        "description": "IPv4 or IPv6 address on the node. The server checks the address.",
+        "pattern": "^(([0-9]{1,3}\\.){3}[0-9]{1,3}|[0-9A-Fa-f.]*:[0-9A-Fa-f:.]*|)$",
         "type": "string"
        },
        "host_port": {
@@ -6714,7 +6718,8 @@
      "description": "Scripts of the plane.",
      "properties": {
       "post_deploy_script": {
-       "description": "Script of the bundle that runs after the deployment.",
+       "description": "Relative script path in the plane bundle, optionally prefixed with bundle://.",
+       "pattern": "^(?!/)(?!.*/$)(?!bundle://(?:/|$))(?!.*(?:^|/)\\.{1,2}(?:/|$))[^\\x00-\\x1f\\x7f]+$",
        "type": [
         "string",
         "null"
@@ -7507,6 +7512,11 @@
    ]
   },
   {
+   "exempt": "peer.gossip",
+   "method": "POST",
+   "path": "/api/v1/gossip/exchange"
+  },
+  {
    "method": "GET",
    "operations": [
     "system.status"
@@ -7873,6 +7883,26 @@
     "knowledge.forward"
    ],
    "path": "/api/v1/knowledge-vault/{path*}"
+  },
+  {
+   "exempt": "peer.leader.confirm",
+   "method": "POST",
+   "path": "/api/v1/leader/confirm"
+  },
+  {
+   "exempt": "peer.leader.pair",
+   "method": "POST",
+   "path": "/api/v1/leader/pair"
+  },
+  {
+   "exempt": "leader.state",
+   "method": "GET",
+   "path": "/api/v1/leader/state"
+  },
+  {
+   "exempt": "peer.leader.target",
+   "method": "POST",
+   "path": "/api/v1/leader/target"
   },
   {
    "method": "GET",
@@ -10200,6 +10230,21 @@
        "type": "gpus"
       },
       {
+       "default": "",
+       "help": "Leave empty to train on one node. For paired LoRA, configure both worker profiles and mirror the verified model and prepared dataset at the same paths.",
+       "key": "lora_peer_node",
+       "label": "Second LoRA node",
+       "optional": true,
+       "type": "node"
+      },
+      {
+       "default": "0",
+       "help": "Select one device reported by the second node.",
+       "key": "lora_peer_gpu",
+       "label": "Second LoRA GPU",
+       "type": "string"
+      },
+      {
        "default": 60,
        "help": "Maximum wall time in minutes after compute starts. Work can finish earlier. Two GPUs for 60 minutes use 2 GPU-hours.",
        "key": "max_minutes",
@@ -11577,6 +11622,8 @@
          "gradient_accumulation_steps": 8,
          "learning_rate": 0.0002,
          "logging_steps": 1,
+         "lora_peer_gpu": "0",
+         "lora_peer_node": "",
          "lora_r": 16,
          "lr_scheduler_type": "linear",
          "max_minutes": 60,
@@ -11750,6 +11797,8 @@
          "gradient_accumulation_steps": 8,
          "learning_rate": 0.0002,
          "logging_steps": 1,
+         "lora_peer_gpu": "0",
+         "lora_peer_node": "",
          "lora_r": 16,
          "lr_scheduler_type": "linear",
          "max_minutes": 60,

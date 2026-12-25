@@ -43,7 +43,9 @@ export function ParameterSource({ connection, sourceName, recovery, schema, valu
 
 export function actionTime(settings, definition, config, availableHours, sharedHours) {
   const requested = Number(settings.max_minutes) * 60;
-  const gpuCount = settings.gpu_ids?.length || 0;
+  const peerGpuCount = (settings.method ?? "sft_lora") === "sft_lora" && settings.lora_peer_node &&
+    definition?.fields.some(field => field.key === "lora_peer_node") ? 1 : 0;
+  const gpuCount = (settings.gpu_ids?.length || 0) + peerGpuCount;
   if (!gpuCount || !Number.isFinite(requested) || requested <= 0 ||
       !definition?.fields.some(field => field.key === "max_minutes")) return null;
   const recorded = Number.isFinite(config?.workflow_deadline_seconds);
