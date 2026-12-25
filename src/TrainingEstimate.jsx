@@ -19,7 +19,10 @@ export default function TrainingEstimate({ estimate }) {
       <caption>Configured limits and executor resource minimums</caption>
       <thead><tr><th>Action</th><th>Node / GPUs</th><th>Completion</th><th>Step limit</th><th>GPU-hour limit</th><th>GPU memory minimum</th></tr></thead>
       <tbody>{estimate.actions.map(action => <tr key={action.block_id}>
-        <th scope="row">{action.label}</th><td>{action.node_name || "Controller"}{action.gpu_ids.length ? ` / ${action.gpu_ids.join(", ")}` : " / no GPU"}</td>
+        <th scope="row">{action.label}</th><td>
+          {action.node_name || "Controller"}{action.gpu_ids.length ? ` / ${action.gpu_ids.join(", ")}` : " / no GPU"}
+          {action.lora_peer_node && <><br />{action.lora_peer_node} / {action.lora_peer_gpu}</>}
+        </td>
         <td>{action.duration_cap_minutes == null ? "Until complete" : `${number(action.duration_cap_minutes)} min training limit`}</td><td>{action.max_steps == null ? "—" : number(action.max_steps)}</td>
         <td>{action.gpu_hour_cap == null ? "Shared experiment budget" : number(action.gpu_hour_cap)}</td><td>{action.resource_minimums.min_gpu_memory_mb == null ? "Not specified" : `${number(action.resource_minimums.min_gpu_memory_mb)} MiB`}</td>
       </tr>)}</tbody>
