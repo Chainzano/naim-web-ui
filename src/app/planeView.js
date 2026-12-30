@@ -133,9 +133,6 @@ export function interactionReasonMessage(status) {
   if (reason === "runtime_start_failed") {
     return failureDetail || "Runtime startup failed on the infer node.";
   }
-  if (reason === "turboquant_unsupported") {
-    return failureDetail || "TurboQuant is enabled but the configured llama.cpp runtime does not support the requested cache types.";
-  }
   if (reason === "gpu_memory_insufficient") {
     return failureDetail || "The model does not fit in the free GPU memory or in the plane share of its GPUs.";
   }
