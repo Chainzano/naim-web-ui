@@ -129,6 +129,9 @@ test("the campus applies a delta of the API", async ({ page }) => {
 
 test("the avenues show each district as a street and each plane as a building", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name.startsWith("phone-"), "a phone shows district cards");
+  // CI renders 2081 buildings. After a filter or navigation, wait for
+  // the rendered scene before inspecting the result.
+  const sceneRenderTimeout = 15_000;
   await setReviewViewport(page, testInfo);
   await installCampus(page, []);
   await page.goto("/campus");
@@ -164,7 +167,8 @@ test("the avenues show each district as a street and each plane as a building", 
   // A lamp filter dims the other buildings.
   await page.getByRole("list", { name: "Annunciator" }).getByRole("button", { name: /Needs me/ }).click();
   const needPlanes = campus.planes.filter((plane) => plane.needs > 0).length;
-  await expect(page.getByRole("status").filter({ hasText: `Filter needs · ${needPlanes} of 2081 planes` })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: `Filter needs · ${needPlanes} of 2081 planes` }))
+    .toBeVisible({ timeout: sceneRenderTimeout });
   await expect(page.locator(".campus-building.is-dim")).toHaveCount(2081 - needPlanes);
   await shot(page, testInfo, "campus-avenues-filter", ".campus-city");
   await page.getByRole("button", { name: "Clear" }).click();
@@ -179,7 +183,8 @@ test("the avenues show each district as a street and each plane as a building", 
   // The plate of a district opens its street and keeps the order.
   await page.getByRole("link", { name: /^District Market Assistant:/ }).click();
   await expect(page).toHaveURL(/\/campus\/districts\/Market%20Assistant\?.*street=needs/);
-  await expect(page.getByRole("heading", { name: "Street of Market Assistant" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Street of Market Assistant" }))
+    .toBeVisible({ timeout: sceneRenderTimeout });
   const towers = page.locator(".campus-tower");
   await expect(towers).toHaveCount(10);
   await expect(page.locator(".campus-plant")).toHaveCount(3);
